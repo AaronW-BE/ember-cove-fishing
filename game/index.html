@@ -4,7 +4,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;overflow:hidden;background:#1a1033;font-family:Georgia,'Times New Roman',serif;color:#fff7e8}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block}
-.badge{position:absolute;background:rgba(24,14,44,.62);border:1px solid rgba(255,196,110,.45);border-radius:14px;padding:9px 16px;backdrop-filter:blur(6px);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:17px;letter-spacing:.4px}
+.badge{position:absolute;background:linear-gradient(150deg,rgba(52,30,80,.52),rgba(20,12,44,.46));border:1px solid rgba(255,205,130,.75);border-radius:16px;padding:9px 16px;backdrop-filter:blur(14px) saturate(1.35);-webkit-backdrop-filter:blur(14px) saturate(1.35);box-shadow:0 8px 28px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,235,200,.28);font-size:17px;letter-spacing:.4px;font-variant-numeric:tabular-nums}
 #title{top:18px;left:20px}#title b{font-size:25px;color:#ffd9a0;text-shadow:0 2px 12px rgba(255,140,40,.6)}
 #title span{display:block;font-size:12.5px;opacity:.85;letter-spacing:2.5px;text-transform:uppercase}
 #stats{top:18px;right:20px;text-align:right;line-height:1.5}
@@ -18,12 +18,15 @@ button{font-family:inherit;font-size:16px;cursor:pointer;color:#fff7e8;backgroun
 button:hover{background:rgba(140,70,140,.85)}
 #tension{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);width:460px;display:none;text-align:center}
 #tension .lbl{font-size:15px;letter-spacing:3px;text-shadow:0 2px 8px #000;margin-bottom:6px}
-#tbar{height:20px;border-radius:11px;background:rgba(10,6,26,.65);border:1px solid rgba(255,210,150,.6);overflow:hidden;position:relative}
-#tzone{position:absolute;top:0;bottom:0;left:38%;width:34%;background:rgba(110,255,170,.35)}
+#tbar{height:22px;border-radius:999px;background:linear-gradient(90deg,rgba(70,50,20,.55),rgba(20,60,40,.55) 42%,rgba(20,60,40,.55) 70%,rgba(90,16,16,.72));border:1px solid rgba(255,214,150,.85);overflow:hidden;position:relative;box-shadow:0 6px 20px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.25);backdrop-filter:blur(8px)}
+#tzone{position:absolute;top:0;bottom:0;left:38%;width:34%;background:rgba(110,255,170,.42);border-left:2px solid rgba(190,255,215,.9);border-right:2px solid rgba(190,255,215,.9)}
 #tfill{height:100%;width:40%;background:linear-gradient(90deg,#ffd76e,#ff9a3c,#ff4d4d);transition:width .05s linear}
 #banner{position:absolute;top:16%;left:50%;transform:translateX(-50%);font-size:44px;font-weight:bold;color:#ffe9bb;text-shadow:0 4px 30px rgba(255,130,30,.85),0 2px 6px #000;opacity:0;transition:opacity .4s;pointer-events:none;text-align:center;white-space:nowrap}
 #banner small{display:block;font-size:19px;letter-spacing:4px;color:#ffd0e8}
-#panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:820px;max-width:94vw;max-height:88vh;overflow:auto;background:linear-gradient(160deg,rgba(38,20,66,.94),rgba(20,12,44,.96));border:1.5px solid rgba(255,196,110,.7);border-radius:22px;padding:26px 32px;box-shadow:0 30px 80px rgba(0,0,0,.6);display:none}
+#panel{position:absolute;top:53%;right:2.5vw;transform:translateY(-50%);width:min(780px,62vw);max-height:85vh;overflow:auto;background:linear-gradient(160deg,rgba(48,26,82,.68),rgba(20,12,44,.62));backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(255,208,138,.85);border-radius:22px;padding:24px 28px;box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,238,205,.3);display:none;font-variant-numeric:tabular-nums}
+.card img.thumb{width:100%;height:74px;object-fit:cover;border-radius:10px;display:block;background:rgba(30,18,60,.55)}
+.card.locked img.thumb{filter:brightness(0) drop-shadow(0 0 6px rgba(255,200,120,.75))}
+.dots{font-size:17px}
 #panel h2{font-size:32px;color:#ffd9a0;margin-bottom:4px}
 #panel .sub{opacity:.85;margin-bottom:16px;font-size:16px}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:18px}
@@ -77,14 +80,26 @@ varying vec3 vN;varying vec3 vW;
 void main(){vec4 w=model*vec4(pos,1.0);vW=w.xyz;vN=normalize(mat3(model[0].xyz,model[1].xyz,model[2].xyz)*nor);gl_Position=mvp*vec4(pos,1.0);}`,`
 precision mediump float;varying vec3 vN;varying vec3 vW;
 uniform vec4 col;uniform vec3 sunDir;uniform vec3 fogCol;uniform vec3 camPos;uniform float night;
+vec3 aces(vec3 x){return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0);}
 void main(){vec3 N=normalize(vN);float dif=max(dot(N,sunDir),0.0);
-vec3 amb=mix(vec3(0.34,0.28,0.46),vec3(0.15,0.14,0.32),night);
-vec3 sun=mix(vec3(0.95,0.55,0.34),vec3(0.32,0.28,0.52),night);
+vec3 amb=mix(vec3(0.22,0.20,0.40),vec3(0.10,0.10,0.28),night);
+vec3 sun=mix(vec3(1.05,0.56,0.30),vec3(0.30,0.26,0.52),night);
 vec3 c=col.rgb*(amb+dif*sun)+col.rgb*col.a;
-vec3 V=normalize(camPos-vW);float fres=pow(1.0-max(dot(N,V),0.0),3.0);
-c+=vec3(1.0,0.62,0.34)*fres*0.16*(1.0-night*0.6);
-float d=distance(camPos,vW);float f=smoothstep(70.0,210.0,d);
-gl_FragColor=vec4(mix(c,fogCol,f),1.0);}`);
+vec3 V=normalize(camPos-vW);
+float rim=pow(1.0-max(dot(N,V),0.0),2.6)*max(dot(N,sunDir)*0.5+0.5,0.0);
+c+=mix(vec3(1.0,0.55,0.22),vec3(0.55,0.45,0.95),night)*rim*0.55;
+vec3 lamps[4];lamps[0]=vec3(-1.65,2.68,2.6);lamps[1]=vec3(1.65,2.68,-1.2);lamps[2]=vec3(-1.65,2.68,-5.2);lamps[3]=vec3(1.65,2.68,-7.6);
+for(int i=0;i<4;i++){vec3 L=lamps[i]-vW;float ld=length(L);
+float att=1.0/(1.0+ld*ld*0.14);c+=col.rgb*vec3(1.0,0.62,0.28)*max(dot(N,L/max(ld,0.001)),0.0)*att*(0.55+night*0.9);}
+float lum=dot(c,vec3(0.333));
+c=mix(c,c*vec3(0.88,0.90,1.18),smoothstep(0.45,0.05,lum)*0.55);
+c=mix(c,c*vec3(1.14,0.96,0.78),smoothstep(0.45,0.95,lum)*0.5);
+c=aces(c*1.0);
+float d=distance(camPos,vW);
+float f=1.0-exp(-max(d-42.0,0.0)*0.0042);
+f+=smoothstep(9.0,-1.0,vW.y)*smoothstep(45.0,140.0,d)*0.20;
+vec3 fog=mix(fogCol,vec3(0.98,0.55,0.34),smoothstep(60.0,190.0,d)*(1.0-night)*0.55);
+gl_FragColor=vec4(mix(c,aces(fog*1.05),clamp(f,0.0,0.92)),1.0);}`);
 const sky=prog(`precision mediump float;
 attribute vec3 pos;uniform mat4 mvp;varying vec3 vP;
 void main(){vP=pos;vec4 p=mvp*vec4(pos,1.0);gl_Position=p.xyww;}`,`
@@ -103,6 +118,7 @@ c+=vec3(0.92,0.95,1.0)*smoothstep(0.99955,0.99985,m)*(0.25+night*1.4);
 c+=vec3(0.55,0.62,0.9)*pow(m,60.0)*night*0.35;
 vec3 cell=floor(d*160.0);float st=step(0.997,hash(cell))*smoothstep(0.12,0.5,h);
 c+=vec3(st)*(0.10+night*0.75)*(0.7+0.3*sin(time*3.0+hash(cell.zyx)*40.0));
+c=clamp((c*1.1*(2.51*c*1.1+0.03))/(c*1.1*(2.43*c*1.1+0.59)+0.14),0.0,1.0);
 gl_FragColor=vec4(c,1.0);}`);
 const water=prog(`precision mediump float;
 attribute vec3 pos;uniform mat4 mvp;uniform float time;varying vec3 vW;varying vec3 vN;
@@ -117,16 +133,27 @@ float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973));q+=dot(q
 void main(){vec3 V=normalize(camPos-vW);
 vec3 N=normalize(vN+vec3(sin(vW.x*2.6+time*2.2)*0.055,0.0,cos(vW.z*2.9-time*1.8)*0.055));
 float fres=pow(1.0-max(dot(N,V),0.0),2.4);
-vec3 deep=mix(vec3(0.035,0.20,0.34),vec3(0.015,0.06,0.20),night);
-vec3 skyc=mix(vec3(0.62,0.32,0.36),vec3(0.14,0.12,0.38),night);
-vec3 c=mix(deep,skyc,0.16+fres*0.58);
+vec3 deep=mix(vec3(0.02,0.15,0.30),vec3(0.01,0.05,0.17),night);
+vec3 skyc=mix(vec3(0.52,0.26,0.34),vec3(0.12,0.10,0.34),night);
+vec3 c=mix(deep,skyc,0.12+fres*0.72);
 vec3 R=reflect(-V,N);float spec=pow(max(dot(R,sunDir),0.0),300.0);
 float glit=step(0.965,hash(floor(vW.xz*3.0)+floor(time*3.0)));
 c+=vec3(1.0,0.55,0.24)*(spec*1.6+glit*spec*1.4)*(1.0-night*0.72);
 vec3 md=normalize(vec3(0.55,0.62,-0.55));
 c+=vec3(0.75,0.82,1.0)*pow(max(dot(R,md),0.0),180.0)*(0.3+night*1.6);
-float d=distance(camPos,vW);float f=smoothstep(80.0,220.0,d);
-gl_FragColor=vec4(mix(c,fogCol,f),1.0);}`);
+float foam=0.0;
+vec2 posts[6];posts[0]=vec2(-1.65,2.6);posts[1]=vec2(1.65,-1.2);posts[2]=vec2(-1.65,-5.2);posts[3]=vec2(1.65,-7.6);posts[4]=vec2(-1.65,4.0);posts[5]=vec2(1.65,-3.6);
+for(int i=0;i<6;i++){float pd=distance(vW.xz,posts[i]);
+foam+=smoothstep(0.85,0.28,pd)*(0.55+0.45*sin(time*2.6-pd*9.0));}
+foam+=smoothstep(2.6,1.2,distance(vW.xz,vec2(-7.0,-13.0)))*0.5;
+foam+=smoothstep(3.4,1.6,distance(vW.xz,vec2(9.0,-19.0)))*0.5;
+foam+=smoothstep(0.965,0.995,hash(floor(vW.xz*2.2)+floor(time*1.6)))*0.10;
+c=mix(c,vec3(0.96,0.97,1.0),clamp(foam,0.0,0.8)*0.75);
+c=clamp((c*1.12*(2.51*c*1.12+0.03))/(c*1.12*(2.43*c*1.12+0.59)+0.14),0.0,1.0);
+float d=distance(camPos,vW);
+float f=1.0-exp(-max(d-48.0,0.0)*0.0040);
+vec3 fog=mix(fogCol,vec3(0.98,0.55,0.34),smoothstep(70.0,200.0,d)*(1.0-night)*0.5);
+gl_FragColor=vec4(mix(c,fog,clamp(f,0.0,0.9)),1.0);}`);
 const pts=prog(`precision mediump float;
 attribute vec3 pos;attribute vec4 col;attribute float size;uniform mat4 mvp;varying vec4 vC;
 void main(){vC=col;vec4 p=mvp*vec4(pos,1.0);gl_Position=p;gl_PointSize=min(size*30.0/max(1.0,p.w),84.0);}`,`
@@ -196,7 +223,7 @@ $('dayfill').style.width=(G.day/G.dayTotal*100)+'%'}
 function openPanel(kind){G.panel=kind;const p=$('panel');p.style.display='block';
 if(kind==='log'){const got=Object.keys(G.codex).length;
 p.innerHTML=`<h2>📖 Catch Log &amp; Codex</h2><div class="sub">${G.caught} caught today · codex ${got}/${SPECIES.length} species · streak 🔥${G.streak}${G.best?` · best: ${G.best.icon} ${G.best.name} ${G.best.kg}kg`:''}</div>
-<div class="grid">${SPECIES.map(sp=>{const c=G.codex[sp.name];return`<div class="card ${c?'':'locked'} ${sp.rar>=2?'rare':''}"><div class="fish">${c?sp.icon:'❔'}</div><div class="nm">${c?sp.name:'???'}</div><div class="meta">${c?`×${c.n} · best ${c.best}kg<br>${'★'.repeat(sp.rar+1)} · ${sp.val}🪙`:'not yet caught<br>'+'★'.repeat(sp.rar+1)}</div></div>`}).join('')}</div>
+<div class="grid">${SPECIES.map(sp=>{const c=G.codex[sp.name];return`<div class="card ${c?'':'locked'} ${sp.rar>=2?'rare':''}">${sp.thumb?`<img class="thumb" src="${sp.thumb}">`:`<div class="fish">${c?sp.icon:'❔'}</div>`}<div class="nm">${c?sp.name:'???'}</div><div class="meta">${c?`×${c.n} · best ${c.best}kg<br>${'★'.repeat(sp.rar+1)} · ${sp.val}🪙`:'not yet caught<br>'+'★'.repeat(sp.rar+1)}</div></div>`}).join('')}</div>
 <div class="foot"><span>Unsold catch: <b>${G.unsold}🪙</b></span><span><button onclick="sellAll()">Sell all</button> <button onclick="closePanel()">Close</button></span></div>`}
 else if(kind==='shop'){p.innerHTML=`<h2>🛒 Cove Shop</h2><div class="sub">Sell the day's catch, upgrade your gear. Balance 🪙 ${G.coins} · unsold ${G.unsold}🪙</div>
 ${UPGRADES.map(u=>{const lv=G.levels[u.id],cost=lv>=5?null:Math.round(u.base*Math.pow(1.8,lv));
@@ -378,8 +405,13 @@ return[rb[0]+1.0,rb[1]+Math.sin(1.25)*2.0-bend*1.5,rb[2]-2.6]}
 function drawFish(p,sp,t,scale=1,yaw=0.6){const wag=Math.sin(t*11)*0.35;
 const base=M(T(...p),Ry(yaw),Rz(Math.sin(t*7)*0.12));
 const em=sp.rar>=2?0.55:0.08;
-drawGeo(SPH,M(base,S(0.62*scale,0.78*scale,1.9*scale)),sp.col,em);
-drawGeo(SPH,M(base,T(0,-0.16*scale,0.1*scale),S(0.5*scale,0.55*scale,1.6*scale)),sp.belly,em*0.7);
+const eel=sp.name.includes('Eel'),koi=sp.name.includes('Koi'),lan=sp.name.includes('Lanternfish');
+const sx=(eel?0.42:koi?0.85:0.66)*scale,sy=(eel?0.55:koi?1.0:0.86)*scale,sz=(eel?2.7:koi?1.75:2.05)*scale;
+drawGeo(SPH,M(base,S(sx,sy,sz)),sp.col,em);
+drawGeo(SPH,M(base,T(0,-0.18*scale,0.1*scale),S(sx*0.8,sy*0.7,sz*0.85)),sp.belly,em*0.7);
+drawGeo(SPH,M(base,T(0,sy*0.36,-sz*0.08),S(sx*0.42,sy*0.22,sz*0.66)),[1,1,1],0.30);
+if(sp.rar>=1)for(let i=0;i<3;i++)drawGeo(BOX,M(base,T(0,0,-sz*0.28+i*sz*0.26),S(sx*1.04,sy*0.92,0.09*scale)),sp.rar>=2?[1,.86,.35]:sp.belly,sp.rar>=2?1.1:0.35);
+if(sp.name==='Tide Runner')drawGeo(CONE,M(base,T(0,0.05*scale,-sz*0.62),Rx(Math.PI/2),S(.16*scale,.85*scale,.16*scale)),sp.col,em);
 drawGeo(CONE,M(base,T(0,0,1.15*scale),Ry(wag),Rx(-Math.PI/2),S(0.75*scale,0.85*scale,0.12*scale)),sp.col,em);
 drawGeo(CONE,M(base,T(0,0.48*scale,0.1*scale),S(0.1*scale,0.55*scale,0.7*scale)),sp.col,em);
 for(const s of[-1,1])drawGeo(CONE,M(base,T(s*0.36*scale,-0.1*scale,-0.35*scale),Rz(s*1.9),S(0.5*scale,0.6*scale,0.08*scale)),sp.belly,em);
@@ -429,18 +461,21 @@ if(G.night>0.35){const ff=[];for(let i=0;i<26;i++){const x=Math.sin(i*12.9+t*0.3
 ff.push({p:[x,y,z],col:[1,.9,.5],size:6,a:(G.night-0.3)*(0.5+0.5*Math.sin(t*3+i*4))})}drawPoints(ff)}}
 function render(){const t=G.time;
 sunDir=norm([-0.62,lerp(0.30,0.02,G.night),-1]);
-let camT=[3.4,4.6,9.5],lookT=[0.2,1.5,-14];
-if(G.state==='charge'){camT=[5.4,4.6,10.5];lookT=[0.2,1.6,-15]}
-if(G.state==='reel'||G.state==='bite'){camT=[5.2,4.2,6.4];lookT=[G.fishPos[0]*0.5,1.0,G.fishPos[2]*0.75]}
-if(scene==='cast'){camT=[5.4,4.6,10.5];lookT=[0.2,1.6,-15]}
-if(scene==='hook'){camT=[7.4,4.8,5.6];lookT=[2.4,1.1,-13]}
+let camT=[4.6,4.8,10.5],lookT=[-0.6,1.7,-15];
+if(G.state==='charge'){camT=[6.4,4.7,11.0];lookT=[-0.8,1.8,-16]}
+if(G.state==='reel'||G.state==='bite'){camT=[6.0,4.3,6.8];lookT=[G.fishPos[0]*0.5-0.6,1.1,G.fishPos[2]*0.75]}
+if(scene==='cast'){camT=[6.4,4.7,11.0];lookT=[-0.8,1.8,-16]}
+if(scene==='hook'){camT=[8.2,4.9,6.0];lookT=[1.7,1.2,-13.5]}
 camPos=[lerp(camPos[0],camT[0],0.06),lerp(camPos[1],camT[1],0.06),lerp(camPos[2],camT[2],0.06)];
 const shake=G.state==='charge'&&G.charge>0.92?0.03:0;
 const eye=add(camPos,[Math.sin(t*47)*shake,Math.cos(t*53)*shake,0]);
-VP=mul(persp(58*D,cv.width/cv.height,0.1,420),look(eye,lookT,[0,1,0]));
+const punch=(G.state==='reel'||G.state==='bite')?0.87:1;
+const tilt=(G.state==='reel')?0.045:0;
+const upv=[Math.sin(tilt),Math.cos(tilt),0];
+VP=mul(persp(58*punch*D,cv.width/cv.height,0.1,420),look(eye,lookT,upv));
 gl.enable(gl.DEPTH_TEST);gl.clearColor(.2,.12,.35,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 gl.depthMask(false);gl.depthFunc(gl.LEQUAL);gl.useProgram(sky.p);
-const skyVP=mul(persp(58*D,cv.width/cv.height,0.1,420),look([0,0,0],sub(lookT,eye),[0,1,0]));
+const skyVP=mul(persp(58*punch*D,cv.width/cv.height,0.1,420),look([0,0,0],sub(lookT,eye),upv));
 gl.uniformMatrix4fv(sky.u.mvp,false,mul(skyVP,S(300,300,300)));
 gl.uniform1f(sky.u.night,G.night);gl.uniform3fv(sky.u.sunDir,sunDir);gl.uniform1f(sky.u.time,t);
 {const pa=sky.at.pos;gl.bindBuffer(gl.ARRAY_BUFFER,skyGeo.b);
@@ -461,6 +496,16 @@ for(const[x,z]of[[-1.65,2.6],[1.65,-1.2],[-1.65,-5.2],[1.65,-7.6]])
 glows.push({p:[x,2.68,z],col:[1,.70,.30],size:30,a:0.13+G.night*0.16});
 glows.push({p:[-11.9,1.6,-22.6],col:[1,.70,.30],size:44,a:0.2+G.night*0.2});
 drawPoints(glows);
+const blobs=[{p:[0.55,0.66,-2.4],col:[.05,.03,.10],size:120,a:.34},
+{p:[-1.25,0.66,2.6],col:[.05,.03,.10],size:80,a:.3},{p:[1.35,0.66,2.9],col:[.05,.03,.10],size:70,a:.3}];
+for(const[x,z]of[[-1.65,2.6],[1.65,-1.2],[-1.65,-5.2],[1.65,-7.6],[-1.65,4],[1.65,-3.6]])
+blobs.push({p:[x,0.08,z],col:[.04,.05,.12],size:64,a:.30});
+drawPoints(blobs);
+const sparks=[];
+for(const[x,z]of[[-1.65,2.6],[1.65,-1.2],[-1.65,-5.2],[1.65,-7.6]])
+for(let i=0;i<5;i++)sparks.push({p:[x+Math.sin(t*1.7+i*2.4+x)*0.55,2.7+Math.abs(Math.sin(t*0.9+i*1.8))*0.85,z+Math.cos(t*1.3+i*2.1)*0.55],
+col:[1,.82,.42],size:5.5,a:.35+G.night*.5});
+drawPoints(sparks);
 const rp=[];
 for(const r of ripples){const rad=0.4+r.t*2.6*r.big,a=(1-r.t/1.6)*0.75;
 for(let i=0;i<26;i++){const ang=i/26*6.283;rp.push({p:[r.p[0]+Math.cos(ang)*rad,0.10,r.p[2]+Math.sin(ang)*rad*0.92],
@@ -470,10 +515,13 @@ const tip=rodTipWorld();
 if(G.state==='charge'||G.state==='aim'){const tgt=castTarget();const arc=[];
 for(let i=0;i<=26;i++){const f=i/26;arc.push([lerp(tip[0],tgt[0],f),
 lerp(tip[1],0,f)+Math.sin(f*Math.PI)*(2.2+G.charge*2.6),lerp(tip[2],tgt[2],f)])}
-drawLine(arc,G.charge>0.92?[1,.85,.3]:[1,1,1],1.6);
+const beadCol=[1,lerp(.96,.62,G.charge),lerp(.90,.18,G.charge)];
+drawLine(arc,beadCol,1.1);
+drawPoints(arc.filter((_,i)=>i%2===0).map((p,i)=>({p,col:beadCol,size:9+Math.sin(i*1.4+t*9)*2.5+G.charge*5,a:.95})));
 const ring=[];const rr=1.15+Math.sin(t*5)*0.14;
-for(let i=0;i<34;i++){const a=i/34*6.283;ring.push({p:[tgt[0]+Math.cos(a)*rr,0.12,tgt[2]+Math.sin(a)*rr],
-col:[1,.82,.35],size:15,a:.95})}
+for(const[rad,sz,al]of[[rr,16,.95],[rr*0.58,12,.8],[rr*1.45,9,.45]])
+for(let i=0;i<38;i++){const a=i/38*6.283+t*0.7;ring.push({p:[tgt[0]+Math.cos(a)*rad,0.12,tgt[2]+Math.sin(a)*rad],
+col:[1,.82,.35],size:sz,a:al})}
 drawPoints(ring);
 if(-tgt[2]>21){const sh=[];for(let i=0;i<12;i++)sh.push({p:[tgt[0]+Math.sin(t*2+i)*1.6,-0.05,tgt[2]+Math.cos(t*1.7+i*2)*1.2],
 col:[.15,.25,.4],size:15,a:.55});drawPoints(sh)}}
@@ -487,19 +535,32 @@ if(G.state==='bite'){const ex=[];for(let i=0;i<9;i++)ex.push({p:[G.bobber[0],1.1
 ex.push({p:[G.bobber[0],0.85,G.bobber[2]],col:[1,.85,.2],size:11,a:1});drawPoints(ex)}}
 if(G.state==='reel'&&G.fish){const sp=G.fish;
 const yaw=Math.atan2(1.2-G.fishPos[0],-2.6-G.fishPos[2])+Math.PI;
-drawFish(G.fishPos,sp,t,1.25+sp.rar*0.3,yaw+1.15);
-const line=[];const jit=G.tension>0.75?0.06:0.012;
+drawFish(G.fishPos,sp,t,1.85+sp.rar*0.38,yaw+1.15);
+const line=[];const jit=G.tension>0.75?0.10:0.02;
 for(let i=0;i<=22;i++){const f=i/22;
 line.push([lerp(tip[0],G.fishPos[0],f)+Math.sin(t*40+i)*jit*f,
 lerp(tip[1],G.fishPos[1]+0.25,f)-Math.sin(f*Math.PI)*(0.5-G.tension*0.42),
 lerp(tip[2],G.fishPos[2],f)])}
-drawLine(line,G.tension>0.75?[1,.32,.22]:[1,1,1],G.tension>0.75?1.5:0.9)}
+drawLine(line,G.tension>0.75?[1,.32,.22]:[1,1,1],G.tension>0.75?2.6:1.7);
+drawPoints(line.filter((_,i)=>i%3===0).map(p=>({p,col:G.tension>0.75?[1,.4,.25]:[1,1,1],size:G.tension>0.75?7:5,a:.9})));
+const entry=[];for(let i=0;i<14;i++){const a=i/14*6.283+t*3;
+entry.push({p:[G.fishPos[0]+Math.cos(a)*0.85,0.14+Math.abs(Math.sin(t*7+i))*0.22,G.fishPos[2]+Math.sin(a)*0.85],
+col:[.92,.97,1],size:7,a:.85})}
+drawPoints(entry)}
 drawPoints(parts.map(p=>({p:p.p,col:p.col,size:p.size,a:1-p.t/p.life})))}
-preset();syncHUD();
+function makeThumbs(){const ow=cv.width,oh=cv.height;cv.width=320;cv.height=200;gl.viewport(0,0,320,200);
+for(const sp of SPECIES){gl.clearColor(.16,.10,.34,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+gl.enable(gl.DEPTH_TEST);camPos=[2.7,1.15,3.5];
+VP=mul(persp(42*D,320/200,0.1,60),look(camPos,[0,0,0],[0,1,0]));
+drawGeo(SPH,M(T(0,-3.4,-3),S(16,3.4,8)),[.10,.24,.40],0.05);
+drawFish([0,0.15,0],sp,1.3,1.3,2.25);
+try{sp.thumb=cv.toDataURL()}catch(e){}}
+cv.width=ow;cv.height=oh;gl.viewport(0,0,ow,oh);parts.length=0}
+makeThumbs();preset();syncHUD();
 if(scene){G.time=scene==='hook'?4.35:2.2;for(let i=0;i<40;i++)update(0.016);
 if(scene==='hook'){G.fishPos=[3.8,1.8,-12.8];burst(G.fishPos,46,[.88,.96,1],3.6,1.0,13);
 for(let i=0;i<14;i++)update(0.03);G.fishPos=[3.8,1.7,-12.8];G.tension=0.62;$('tfill').style.width='62%'}
-camPos=scene==='hook'?[7.4,4.8,5.6]:scene==='cast'?[5.4,4.6,10.5]:[3.4,4.6,9.5];
+camPos=scene==='hook'?[8.2,4.9,6.0]:scene==='cast'?[6.4,4.7,11.0]:[4.6,4.8,10.5];
 render();window.__ready=true}
 let last=performance.now();
 function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
