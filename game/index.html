@@ -1,1312 +1,508 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ember Cove — Last Light Catch</title>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ember Cove 3D — Last Light Catch</title>
 <style>
-  html, body { margin: 0; padding: 0; background: #17102b; height: 100%; overflow: hidden; }
-  #wrap { position: fixed; inset: 0; display: grid; place-items: center;
-          background: radial-gradient(120% 120% at 50% 0%, #2b1a4d 0%, #17102b 70%); }
-  canvas { width: min(100vw, calc(100vh * 16 / 9)); height: auto; display: block;
-           box-shadow: 0 24px 80px rgba(0,0,0,.55); cursor: pointer; }
-</style>
-</head>
-<body>
-<div id="wrap"><canvas id="cv" width="1280" height="720"></canvas></div>
+*{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;overflow:hidden;background:#1a1033;font-family:Georgia,'Times New Roman',serif;color:#fff7e8}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+.badge{position:absolute;background:rgba(24,14,44,.62);border:1px solid rgba(255,196,110,.45);border-radius:14px;padding:9px 16px;backdrop-filter:blur(6px);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:17px;letter-spacing:.4px}
+#title{top:18px;left:20px}#title b{font-size:25px;color:#ffd9a0;text-shadow:0 2px 12px rgba(255,140,40,.6)}
+#title span{display:block;font-size:12.5px;opacity:.85;letter-spacing:2.5px;text-transform:uppercase}
+#stats{top:18px;right:20px;text-align:right;line-height:1.5}
+#stats .big{font-size:23px;color:#ffe3ae}
+#daybar{position:absolute;top:96px;left:20px;width:230px;height:9px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;border:1px solid rgba(255,200,130,.4)}
+#dayfill{height:100%;width:70%;background:linear-gradient(90deg,#ff9a3c,#ffd76e,#b388ff)}
+#hint{bottom:22px;left:50%;transform:translateX(-50%);font-size:18px;text-align:center;white-space:nowrap}
+#hint b{color:#ffd76e}
+#btns{position:absolute;bottom:22px;right:20px;display:flex;gap:10px}
+button{font-family:inherit;font-size:16px;cursor:pointer;color:#fff7e8;background:rgba(90,44,110,.72);border:1px solid rgba(255,196,110,.65);border-radius:12px;padding:10px 20px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+button:hover{background:rgba(140,70,140,.85)}
+#tension{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);width:460px;display:none;text-align:center}
+#tension .lbl{font-size:15px;letter-spacing:3px;text-shadow:0 2px 8px #000;margin-bottom:6px}
+#tbar{height:20px;border-radius:11px;background:rgba(10,6,26,.65);border:1px solid rgba(255,210,150,.6);overflow:hidden;position:relative}
+#tzone{position:absolute;top:0;bottom:0;left:38%;width:34%;background:rgba(110,255,170,.35)}
+#tfill{height:100%;width:40%;background:linear-gradient(90deg,#ffd76e,#ff9a3c,#ff4d4d);transition:width .05s linear}
+#banner{position:absolute;top:16%;left:50%;transform:translateX(-50%);font-size:44px;font-weight:bold;color:#ffe9bb;text-shadow:0 4px 30px rgba(255,130,30,.85),0 2px 6px #000;opacity:0;transition:opacity .4s;pointer-events:none;text-align:center;white-space:nowrap}
+#banner small{display:block;font-size:19px;letter-spacing:4px;color:#ffd0e8}
+#panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:820px;max-width:94vw;max-height:88vh;overflow:auto;background:linear-gradient(160deg,rgba(38,20,66,.94),rgba(20,12,44,.96));border:1.5px solid rgba(255,196,110,.7);border-radius:22px;padding:26px 32px;box-shadow:0 30px 80px rgba(0,0,0,.6);display:none}
+#panel h2{font-size:32px;color:#ffd9a0;margin-bottom:4px}
+#panel .sub{opacity:.85;margin-bottom:16px;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:18px}
+.card{background:rgba(255,240,214,.08);border:1px solid rgba(255,205,140,.35);border-radius:14px;padding:12px 8px;text-align:center}
+.card .fish{font-size:34px;line-height:1.15}
+.card .nm{font-size:15px;color:#ffe3ae}
+.card .meta{font-size:12.5px;opacity:.85;line-height:1.45}
+.card.locked{opacity:.55}.card.rare{border-color:#ffd76e;box-shadow:0 0 16px rgba(255,190,60,.35)}
+.row{display:flex;align-items:center;gap:14px;padding:11px 4px;border-bottom:1px solid rgba(255,220,170,.16);font-size:17px}
+.row .grow{flex:1}.row .desc{font-size:13.5px;opacity:.8}
+.dots{letter-spacing:3px;color:#ffd76e;font-size:15px}
+#panel .foot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;font-size:18px}
+#summary{text-align:center}
+#summary .grade{font-size:110px;color:#ffd76e;text-shadow:0 6px 40px rgba(255,160,40,.8);line-height:1}
+</style></head><body>
+<canvas id="gl"></canvas>
+<div class="badge" id="title"><b>Ember Cove 3D</b><span>Last Light Catch</span></div>
+<div class="badge" id="stats"><span class="big" id="coins">🪙 0</span><br>🎣 Caught <b id="caught">0</b> · Unsold <b id="unsold">0</b>🪙<br><span id="weather">🌇 Golden Dusk</span> · ⏳ <span id="clock">3:00</span></div>
+<div id="daybar"><div id="dayfill"></div></div>
+<div id="banner"></div>
+<div id="tension"><div class="lbl" id="tlbl">REEL — KEEP TENSION IN THE GREEN</div><div id="tbar"><div id="tzone"></div><div id="tfill"></div></div></div>
+<div class="badge" id="hint">Hold <b>SPACE</b> to charge · release to cast</div>
+<div id="btns"><button id="blog">📖 Log</button><button id="bshop">🛒 Shop</button></div>
+<div id="panel"></div>
 <script>
 'use strict';
-/* Ember Cove — Last Light Catch
-   A sunset pier fishing game in one file. Hold to charge a cast, watch the bobber,
-   strike on the bite, then keep line tension in the green to land the fish.
-   Sell the catch, upgrade your gear, complete the fish dex, and chase the
-   meteor shower before last light fades into violet night. */
-
-const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
-const W = 1280, H = 720;
-const HORIZON = 468;
-const PIER_Y = 486;
-const ANGLER_X = 292;
-const ROD_TIP = { x: 372, y: 318 };
-const DAY_LEN = 150;
-
-// ---------- species (10) ----------
-const SPECIES = [
-  { name: 'Ember Minnow',    rarity: 'Common',    kg: [0.2, 0.8],  price: 6,   body: '#f2a65a', fin: '#c96f2e', mark: 'stripe',  glow: null,      size: 0.62, weight: 30 },
-  { name: 'Dusk Perch',      rarity: 'Common',    kg: [0.5, 1.6],  price: 11,  body: '#e8b04b', fin: '#a86f1d', mark: 'bands',   glow: null,      size: 0.8,  weight: 24 },
-  { name: 'Harbour Bream',   rarity: 'Uncommon',  kg: [0.9, 2.6],  price: 19,  body: '#c9d6df', fin: '#7e97a8', mark: 'scales',  glow: null,      size: 0.95, weight: 16 },
-  { name: 'Coral Trout',     rarity: 'Uncommon',  kg: [1.2, 3.4],  price: 27,  body: '#ef7d6b', fin: '#b84a3a', mark: 'spots',   glow: null,      size: 1.05, weight: 11 },
-  { name: 'Glass Eel',       rarity: 'Rare',      kg: [0.8, 2.2],  price: 38,  body: '#bfe8ef', fin: '#7fc4d4', mark: 'glass',   glow: '#c8f4ff', size: 0.9,  weight: 7 },
-  { name: 'Moonlit Koi',     rarity: 'Rare',      kg: [1.6, 4.2],  price: 46,  body: '#f6ead2', fin: '#e0a458', mark: 'patch',   glow: '#ffe9b0', size: 1.15, weight: 6 },
-  { name: 'Koi King',        rarity: 'Epic',      kg: [3.0, 6.5],  price: 96,  body: '#ffb03a', fin: '#d64541', mark: 'crown',   glow: '#ffd166', size: 1.35, weight: 3 },
-  { name: 'Starfall Eel',    rarity: 'Epic',      kg: [2.0, 5.0],  price: 84,  body: '#7d7fe0', fin: '#4b4fb8', mark: 'stars',   glow: '#a5b4ff', size: 1.3,  weight: 3 },
-  { name: 'Lanternfish',     rarity: 'Epic',      kg: [1.4, 3.6],  price: 78,  body: '#3a4a7a', fin: '#232f52', mark: 'lantern', glow: '#9fe8ff', size: 1.1,  weight: 3 },
-  { name: 'Aurora Leviathan',rarity: 'Legendary', kg: [4.0, 9.5],  price: 190, body: '#4fd8c4', fin: '#1f8f7d', mark: 'aurora',  glow: '#7ff5dd', size: 1.55, weight: 1 },
-];
-const RARITY_COLOR = { Common: '#cfd8dc', Uncommon: '#8fd18b', Rare: '#6ec6ff', Epic: '#c39bff', Legendary: '#ffd166' };
-const WEATHERS = [
-  { name: 'Golden hour',  bite: 1.0,  note: 'calm light, steady bites',        luck: 1,   value: 1 },
-  { name: 'Soft breeze',  bite: 0.72, note: 'bites come faster',               luck: 1,   value: 1 },
-  { name: 'Glass calm',   bite: 1.25, note: 'mirror water, patient fish',      luck: 1.2, value: 1 },
-  { name: 'Meteor shower',bite: 0.9,  note: 'rare fish rise to the falling stars!', luck: 2.6, value: 1.15 },
-  { name: 'Sea mist',     bite: 1.1,  note: 'mist prices +30%, koi stir',      luck: 1.4, value: 1.3 },
-  { name: 'Golden tide',  bite: 0.85, note: 'double value while it lasts!',    luck: 1.3, value: 2 },
-];
-const ACHIEVEMENTS = [
-  { id: 'first',  name: 'First Catch',   icon: '🎣', test: () => S.totalCaught >= 1 },
-  { id: 'streak5',name: 'On Fire ×5',    icon: '🔥', test: () => S.bestStreak >= 5 },
-  { id: 'streak10',name: 'Unstoppable ×10', icon: '☄️', test: () => S.bestStreak >= 10 },
-  { id: 'legend', name: 'Legend Landed', icon: '👑', test: () => S.dex.has('Aurora Leviathan') },
-  { id: 'dex5',   name: 'Dex Halfway',   icon: '📖', test: () => S.dex.size >= 5 },
-  { id: 'dex10',  name: 'Dex Complete',  icon: '🏆', test: () => S.dex.size >= 10 },
-  { id: 'rich',   name: 'Coin Baron',    icon: '🪙', test: () => S.coins >= 500 },
-  { id: 'full',   name: 'Full Basket',   icon: '🧺', test: () => S.catchLog.length >= basketCap() },
-];
-
-// ---------- state ----------
-const S = {
-  mode: 'idle', t: 0, day: 1, dayLeft: DAY_LEN, coins: 40, streak: 0, bestStreak: 0,
-  lv: { rod: 1, bait: 1, line: 1, lantern: 1, basket: 1 },
-  weather: WEATHERS[0], weatherTimer: 45, banner: null,
-  charge: 0, chargeDir: 1, bobber: null, flyT: 0, flyFrom: null, flyTo: null,
-  waitTimer: 0, biteTimer: 0, biteRing: 0, fish: null, tension: 0.5, reelProgress: 0,
-  greenTime: 0, reelTime: 0, message: 'Hold SPACE or mouse to charge your cast',
-  catchLog: [], totalCaught: 0, soldToday: 0, earnedToday: 0, bestToday: null,
-  dex: new Set(), achievements: new Set(), achQueue: [], achPopup: null,
-  particles: [], ripples: [], floaters: [], shadows: [], stars: [], birds: [],
-  fireflies: [], meteors: [], coinRain: [],
-  lastCatch: null, perfect: false, shake: 0, summaryT: 0, tutorialDone: false,
-  mouse: { x: 0, y: 0, down: false },
-};
-for (let i = 0; i < 130; i++) S.stars.push({ x: Math.random() * W, y: Math.random() * 330, r: Math.random() * 1.7 + 0.4, p: Math.random() * 6.28 });
-for (let i = 0; i < 7; i++) S.shadows.push({ x: Math.random() * W, y: 545 + Math.random() * 140, v: (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 22), s: 0.7 + Math.random() * 0.9, p: Math.random() * 6.28 });
-for (let i = 0; i < 6; i++) S.birds.push({ x: Math.random() * W, y: 90 + Math.random() * 130, v: 18 + Math.random() * 16, p: Math.random() * 6.28 });
-for (let i = 0; i < 26; i++) S.fireflies.push({ x: 40 + Math.random() * 620, y: 330 + Math.random() * 150, p: Math.random() * 6.28, v: 6 + Math.random() * 12 });
-function dayProgress() { return clamp(1 - S.dayLeft / DAY_LEN, 0, 1); } // 0 golden -> 1 violet night
-function basketCap() { return 6 + (S.lv.basket - 1) * 4; }
-
-// ---------- audio ----------
-let AC = null, oceanStarted = false;
-function audio() {
-  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
-  if (AC && AC.state === 'suspended') AC.resume();
-  if (AC && !oceanStarted) { oceanStarted = true; startOcean(); }
-  return AC;
-}
-function startOcean() {
-  const ac = AC, len = ac.sampleRate * 3;
-  const buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.2; }
-  const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
-  const filt = ac.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 420;
-  const g = ac.createGain(); g.gain.value = 0.05;
-  const lfo = ac.createOscillator(), lfoG = ac.createGain();
-  lfo.frequency.value = 0.09; lfoG.gain.value = 0.028;
-  lfo.connect(lfoG).connect(g.gain);
-  src.connect(filt).connect(g).connect(ac.destination);
-  src.start(); lfo.start();
-}
-function tone(freq, dur, type, gain, slideTo, delay) {
-  const ac = audio(); if (!ac) return;
-  const t0 = ac.currentTime + (delay || 0);
-  const osc = ac.createOscillator(), g = ac.createGain();
-  osc.type = type || 'sine'; osc.frequency.setValueAtTime(freq, t0);
-  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-  g.gain.setValueAtTime(gain || 0.08, t0);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  osc.connect(g).connect(ac.destination); osc.start(t0); osc.stop(t0 + dur + 0.02);
-}
-const sfx = {
-  cast()  { tone(520, 0.28, 'sine', 0.05, 980); },
-  splash(n){ tone(220, 0.18, 'triangle', 0.05 + (n || 0) * 0.04, 90); },
-  bite()  { tone(880, 0.1, 'square', 0.045); tone(1174, 0.14, 'square', 0.045, null, 0.1); },
-  creak(t){ tone(180 + t * 320, 0.09, 'sawtooth', 0.012 + t * 0.02, 150 + t * 380); },
-  land(r) { [523, 659, 784].forEach((f, i) => tone(f, 0.22, 'triangle', 0.07, null, i * 0.09));
-            if (r === 'Epic' || r === 'Legendary') [1046, 1318, 1568, 2093].forEach((f, i) => tone(f, 0.34, 'sine', 0.07, null, 0.28 + i * 0.11)); },
-  coin()  { tone(988, 0.09, 'square', 0.04); tone(1318, 0.16, 'square', 0.04, null, 0.07); },
-  snap()  { tone(180, 0.3, 'sawtooth', 0.07, 60); },
-  click() { tone(660, 0.06, 'triangle', 0.04); },
-  bell()  { [659, 523, 784].forEach((f, i) => tone(f, 0.9, 'sine', 0.09, f * 0.5, i * 0.42)); },
-  ach()   { [784, 988, 1174].forEach((f, i) => tone(f, 0.2, 'triangle', 0.06, null, i * 0.08)); },
-};
-
-// ---------- helpers ----------
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const lerp = (a, b, t) => a + (b - a) * t;
-function mixColor(c1, c2, t) {
-  const p = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
-  const a = p(c1), b = p(c2);
-  return 'rgb(' + a.map((v, i) => Math.round(lerp(v, b[i], t))).join(',') + ')';
-}
-function roundRect(x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-}
-function text(str, x, y, size, color, align, weight) {
-  ctx.font = (weight || 600) + ' ' + size + 'px "Segoe UI", system-ui, sans-serif';
-  ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText(str, x, y);
-}
-function unsoldValue() { return S.catchLog.reduce((sum, c) => sum + c.value, 0); }
-function floater(str, x, y, color) { S.floaters.push({ str, x, y, color: color || '#ffd166', life: 1.6 }); }
-function splash(x, y, n, color) {
-  for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.5, sp = 60 + Math.random() * 190;
-    S.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 520, life: 0.55 + Math.random() * 0.4, r: 1.6 + Math.random() * 2.6, color: color || 'rgba(210,240,255,0.9)' });
-  }
-  S.ripples.push({ x, y: y + 4, r: 6, life: 1 });
-}
-function sparkle(x, y, n, color) {
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * 6.28, sp = 20 + Math.random() * 70;
-    S.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 26, g: -30, life: 0.7 + Math.random() * 0.6, r: 1.4 + Math.random() * 2.2, color: color || '#ffe9a8' });
-  }
-}
-function checkAchievements() {
-  for (const a of ACHIEVEMENTS) {
-    if (!S.achievements.has(a.id) && a.test()) { S.achievements.add(a.id); S.achQueue.push(a); }
-  }
-}
-// ---------- fishing logic ----------
-function rollFish() {
-  const luck = (1 + (S.lv.bait - 1) * 0.55 + S.charge * 0.6) * S.weather.luck;
-  let total = 0;
-  const table = SPECIES.map((sp, i) => {
-    let w = sp.weight * (i >= 4 ? luck : 1);
-    if (S.weather.name === 'Sea mist' && (sp.name === 'Moonlit Koi' || sp.name === 'Koi King')) w *= 2.2;
-    if (S.weather.name === 'Meteor shower' && sp.name === 'Starfall Eel') w *= 2.5;
-    if (dayProgress() > 0.55 && sp.name === 'Lanternfish') w *= 1 + S.lv.lantern * 0.7;
-    total += w; return w;
-  });
-  let roll = Math.random() * total, idx = 0;
-  while (roll > table[idx]) { roll -= table[idx]; idx++; }
-  const sp = SPECIES[idx];
-  const kg = lerp(sp.kg[0], sp.kg[1], Math.pow(Math.random(), 0.8));
-  const nightBonus = 1 + dayProgress() * (S.lv.lantern - 1) * 0.09;
-  const value = Math.round(sp.price * (0.7 + kg / sp.kg[1]) * (1 + (S.lv.rod - 1) * 0.08) * S.weather.value * nightBonus);
-  return { sp, kg, value, fight: 0.5 + idx * 0.11 + Math.random() * 0.2, leap: 0, phase: 'hold', phaseT: 1 + Math.random() };
-}
-function startCharge() {
-  if (S.mode !== 'idle' && S.mode !== 'caught') return;
-  if (S.catchLog.length >= basketCap()) { S.message = 'Basket full (' + basketCap() + ') — sell at the shop [B]!'; return; }
-  S.mode = 'charging'; S.charge = 0; S.chargeDir = 1;
-  S.message = 'Release to cast — deep water hides rarer fish';
-}
-function castTarget() {
-  const dist = 0.25 + S.charge * 0.75;
-  return { x: lerp(560, 1160, dist), y: lerp(520, 640, dist), dist };
-}
-function depthLabel(dist) { return dist < 0.45 ? 'SHALLOWS' : dist < 0.78 ? 'DEEP WATER' : 'THE ABYSS ✦'; }
-function releaseCast() {
-  if (S.mode !== 'charging') return;
-  const t = castTarget();
-  S.flyFrom = { x: ROD_TIP.x, y: ROD_TIP.y };
-  S.flyTo = { x: t.x, y: t.y };
-  S.flyT = 0; S.mode = 'flying'; sfx.cast();
-  S.message = 'Cast away…';
-}
-function landBobber() {
-  S.bobber = { x: S.flyTo.x, y: S.flyTo.y };
-  splash(S.bobber.x, S.bobber.y, 10 + Math.round(S.charge * 22));
-  sfx.splash(S.charge);
-  if (S.charge > 0.92) { sparkle(S.bobber.x, S.bobber.y - 8, 14, '#ffd166'); floater('PERFECT CAST!', S.bobber.x, S.bobber.y - 54, '#ffd166'); }
-  S.mode = 'waiting';
-  S.waitTimer = (1.6 + Math.random() * 3.4) * S.weather.bite / (1 + (S.lv.bait - 1) * 0.18);
-  S.message = 'Waiting for a bite… watch the bobber';
-}
-function bite() {
-  S.mode = 'bite'; S.biteTimer = 0.95; S.biteRing = 0;
-  splash(S.bobber.x, S.bobber.y, 22);
-  sfx.bite();
-  S.message = 'BITE! Press SPACE or click to strike!';
-}
-function strike() {
-  S.fish = rollFish();
-  S.mode = 'reeling'; S.tension = 0.5; S.reelProgress = 0.12;
-  S.greenTime = 0; S.reelTime = 0;
-  S.message = 'Hooked a ' + S.fish.sp.name + '! Hold to reel, release to ease off';
-}
-function loseFish(why) {
-  S.mode = 'idle'; S.bobber = null; S.fish = null; S.streak = 0;
-  S.message = why; sfx.snap(); S.shake = 0.35;
-}
-function landFish() {
-  const f = S.fish;
-  S.perfect = S.reelTime > 0 && (S.greenTime / S.reelTime) > 0.82;
-  const bonus = S.perfect ? 15 : 0;
-  const entry = { name: f.sp.name, rarity: f.sp.rarity, kg: f.kg, value: f.value + bonus, sp: f.sp };
-  const isNew = !S.dex.has(f.sp.name);
-  S.dex.add(f.sp.name);
-  S.catchLog.push(entry); S.totalCaught++; S.lastCatch = entry;
-  if (!S.bestToday || entry.value > S.bestToday.value) S.bestToday = entry;
-  S.streak++; S.bestStreak = Math.max(S.bestStreak, S.streak);
-  if (S.streak >= 3) { const b = S.streak * 2; S.coins += b; floater('Streak bonus +' + b, ANGLER_X + 40, 360, '#ffb26b'); }
-  if (isNew) floater('NEW DEX ENTRY!', ANGLER_X + 96, 300, '#7ff5dd');
-  floater('+' + entry.value + ' value', S.bobber.x - 30, S.bobber.y - 90, RARITY_COLOR[f.sp.rarity]);
-  splash(S.bobber.x, S.bobber.y, 30, f.sp.glow || undefined);
-  if (f.sp.glow) sparkle(ANGLER_X + 96, PIER_Y - 128, 22, f.sp.glow);
-  sfx.land(f.sp.rarity);
-  S.mode = 'caught'; S.bobber = null; S.tutorialDone = true;
-  S.message = 'Landed a ' + f.sp.name + ' (' + f.kg.toFixed(1) + ' kg) — worth ' + entry.value + (S.perfect ? ' · PERFECT REEL' : '');
-  checkAchievements();
-}
-function sellAll() {
-  if (!S.catchLog.length) return 0;
-  const gain = unsoldValue();
-  S.coins += gain; S.earnedToday += gain; S.soldToday += S.catchLog.length;
-  S.catchLog = []; sfx.coin();
-  floater('+' + gain + ' coins', 640, 300, '#ffd166');
-  checkAchievements();
-  return gain;
-}
-const UPGRADES = [
-  { key: 'rod',     icon: '🎣', name: 'Rod',     desc: 'steadier tension, pricier fish', base: 60 },
-  { key: 'bait',    icon: '🪱', name: 'Bait',    desc: 'faster bites, rarer species',    base: 50 },
-  { key: 'line',    icon: '🧵', name: 'Line',    desc: 'stronger line, harder to snap',  base: 55 },
-  { key: 'lantern', icon: '🏮', name: 'Lantern', desc: 'night value up, lanternfish lure', base: 65 },
-  { key: 'basket',  icon: '🧺', name: 'Basket',  desc: 'carry more fish before selling', base: 45 },
-];
-function upgradeCost(u) { return Math.round(u.base * Math.pow(1.75, S.lv[u.key] - 1)); }
-function buyUpgrade(u) {
-  if (S.lv[u.key] >= 5) { S.message = u.name + ' is already max level'; return; }
-  const cost = upgradeCost(u);
-  if (S.coins < cost) { S.message = 'Not enough coins for ' + u.name + ' (need ' + cost + ')'; return; }
-  S.coins -= cost; S.lv[u.key]++;
-  sfx.coin(); floater(u.name + ' Lv ' + S.lv[u.key] + '!', 640, 260, '#8fd18b');
-  sparkle(640, 300, 16, '#8fd18b');
-}
-function dayGrade() {
-  const score = S.earnedToday + unsoldValue() + S.totalCaught * 4;
-  return score >= 420 ? 'S' : score >= 280 ? 'A' : score >= 160 ? 'B' : 'C';
-}
-function endDay() {
-  S.mode = 'summary'; S.summaryT = 0; S.coinRain = [];
-  S.message = 'Last light — day ' + S.day + ' is done';
-  sfx.bell();
-}
-function nextDay() {
-  sellAll();
-  S.day++; S.dayLeft = DAY_LEN; S.soldToday = 0; S.earnedToday = 0; S.streak = 0; S.bestToday = null;
-  S.mode = 'idle'; S.message = 'Day ' + S.day + ' — hold SPACE or mouse to charge your cast';
-}
-function setWeather(w) {
-  S.weather = w;
-  S.banner = { text: w.name.toUpperCase(), sub: w.note, life: 3.2 };
-  floater(w.name, 640, 150, '#cfe8ff');
-}
-
-// ---------- update ----------
-let held = false;
-function update(dt) {
-  S.t += dt;
-  if (S.shake > 0) S.shake -= dt;
-  if (S.banner && (S.banner.life -= dt) <= 0) S.banner = null;
-  if (!S.achPopup && S.achQueue.length) { S.achPopup = { a: S.achQueue.shift(), life: 3 }; sfx.ach(); }
-  if (S.achPopup && (S.achPopup.life -= dt) <= 0) S.achPopup = null;
-  if (!['log', 'shop', 'summary'].includes(S.mode)) {
-    S.dayLeft -= dt;
-    if (S.dayLeft <= 0) { S.dayLeft = 0; endDay(); }
-    S.weatherTimer -= dt;
-    if (S.weatherTimer <= 0) {
-      setWeather(WEATHERS[Math.floor(Math.random() * WEATHERS.length)]);
-      S.weatherTimer = 38 + Math.random() * 25;
-    }
-  }
-  if (S.mode === 'summary') {
-    S.summaryT += dt;
-    if (S.summaryT > 0.7 && S.coinRain.length < 60 && Math.random() < dt * 22)
-      S.coinRain.push({ x: 420 + Math.random() * 440, y: 120, vy: 90 + Math.random() * 130, p: Math.random() * 6.28 });
-    for (const c of S.coinRain) { c.y += c.vy * dt; c.p += dt * 7; }
-    S.coinRain = S.coinRain.filter(c => c.y < 600);
-  }
-  if (S.weather.name === 'Meteor shower' && Math.random() < dt * 2.4)
-    S.meteors.push({ x: 200 + Math.random() * 900, y: 30 + Math.random() * 120, vx: 260 + Math.random() * 200, vy: 150 + Math.random() * 90, life: 1 });
-  S.meteors = S.meteors.filter(m => (m.life -= dt * 0.9) > 0);
-  for (const m of S.meteors) { m.x += m.vx * dt; m.y += m.vy * dt; }
-  for (const sh of S.shadows) {
-    sh.x += sh.v * dt; sh.p += dt * 3;
-    if (sh.x < -80) sh.x = W + 80; if (sh.x > W + 80) sh.x = -80;
-  }
-  for (const b of S.birds) { b.x += b.v * dt; b.p += dt * 6; if (b.x > W + 40) { b.x = -40; b.y = 80 + Math.random() * 140; } }
-  for (const f of S.fireflies) { f.p += dt * 1.7; f.x += Math.sin(f.p) * f.v * dt; f.y += Math.cos(f.p * 0.8) * f.v * 0.6 * dt; }
-  if (S.streak >= 3 && Math.random() < dt * 8)
-    S.particles.push({ x: ANGLER_X + (Math.random() - 0.5) * 44, y: PIER_Y - 150, vx: 0, vy: -46 - Math.random() * 40, g: -60, life: 0.6, r: 2.4 + Math.random() * 2.4, color: Math.random() < 0.5 ? '#ffb26b' : '#ff7d4d' });
-  S.particles = S.particles.filter(p => (p.life -= dt) > 0);
-  for (const p of S.particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; }
-  S.ripples = S.ripples.filter(r => (r.life -= dt * 0.7) > 0);
-  for (const r of S.ripples) r.r += dt * 46;
-  S.floaters = S.floaters.filter(f => (f.life -= dt) > 0);
-  for (const f of S.floaters) f.y -= dt * 34;
-
-  switch (S.mode) {
-    case 'charging':
-      S.charge += S.chargeDir * dt * 0.85;
-      if (S.charge >= 1) { S.charge = 1; S.chargeDir = -1; S.shake = Math.max(S.shake, 0.06); }
-      if (S.charge <= 0) { S.charge = 0; S.chargeDir = 1; }
-      break;
-    case 'flying':
-      S.flyT += dt * 1.7;
-      if (S.flyT >= 1) landBobber();
-      break;
-    case 'waiting':
-      S.waitTimer -= dt;
-      if (Math.random() < dt * 0.5) S.ripples.push({ x: S.bobber.x + (Math.random() - 0.5) * 90, y: S.bobber.y + 6, r: 4, life: 0.8 });
-      if (S.waitTimer <= 0) bite();
-      break;
-    case 'bite':
-      S.biteTimer -= dt; S.biteRing += dt;
-      if (S.biteTimer <= 0) loseFish('Too slow — the fish slipped away. Cast again!');
-      break;
-    case 'reeling': {
-      const f = S.fish;
-      S.reelTime += dt;
-      f.phaseT -= dt;
-      if (f.phaseT <= 0) {
-        const phases = ['surge', 'hold', 'leap', 'hold'];
-        f.phase = phases[Math.floor(Math.random() * phases.length)];
-        f.phaseT = f.phase === 'leap' ? 0.85 : 0.9 + Math.random() * 1.1;
-        if (f.phase === 'leap') splash(lerp(S.bobber.x, ANGLER_X + 150, S.reelProgress), S.bobber.y, 16, f.sp.glow || undefined);
-      }
-      const phaseForce = f.phase === 'surge' ? 0.3 : f.phase === 'leap' ? 0.12 : -0.04;
-      const pull = held ? 0.62 : -0.5;
-      const struggle = Math.sin(S.t * (2.2 + f.fight * 2)) * 0.3 * f.fight + phaseForce * f.fight;
-      S.tension += (pull + struggle) * dt / (1 + (S.lv.rod - 1) * 0.22 + (S.lv.line - 1) * 0.14);
-      S.tension = clamp(S.tension, -0.05, 1.12);
-      const inGreen = S.tension > 0.34 && S.tension < 0.74;
-      if (inGreen) { S.greenTime += dt; S.reelProgress += dt * 0.16; if (Math.random() < dt * 5) sfx.creak(S.tension); }
-      else if (S.tension >= 0.74) { S.reelProgress += dt * 0.05; if (Math.random() < dt * 8) sfx.creak(S.tension); }
-      else S.reelProgress -= dt * 0.045;
-      if (!f.freezeLeap) f.leap = f.phase === 'leap' ? Math.sin(clamp(1 - f.phaseT / 0.85, 0, 1) * Math.PI) * (0.7 + f.fight * 0.5)
-        : Math.max(0, Math.sin(S.t * 2.6)) * 0.3;
-      if (Math.random() < dt * 3) splash(lerp(S.bobber.x, ANGLER_X + 120, S.reelProgress), S.bobber.y, 5);
-      const snapAt = 1.05 + (S.lv.line - 1) * 0.035;
-      if (S.tension >= snapAt) loseFish('The line snapped! Ease off when tension runs hot.');
-      else if (S.tension <= 0.02 && S.reelTime > 1.2) loseFish('Slack line — the fish shook the hook free.');
-      else if (S.reelProgress >= 1) landFish();
-      break;
-    }
-    case 'caught':
-      if (S.lastCatch && Math.random() < dt * 2) splash(ANGLER_X + 90, PIER_Y - 70, 3, S.lastCatch.sp.glow || undefined);
-      break;
-  }
-}
-// ---------- drawing: scene ----------
-function drawSky() {
-  const d = dayProgress();
-  const g = ctx.createLinearGradient(0, 0, 0, HORIZON);
-  g.addColorStop(0, mixColor('#2a1a52', '#120a2e', d));
-  g.addColorStop(0.42, mixColor('#7a3372', '#3d1e63', d));
-  g.addColorStop(0.74, mixColor('#e0656a', '#8a3a72', d));
-  g.addColorStop(1, mixColor('#ffb26b', '#c95d7d', d));
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, HORIZON);
-  for (const st of S.stars) {
-    const a = (0.12 + d * 0.85) * (0.4 + 0.6 * Math.abs(Math.sin(S.t * 0.8 + st.p))) * clamp(1 - st.y / 360, 0, 1);
-    ctx.fillStyle = 'rgba(255,244,214,' + a.toFixed(3) + ')';
-    ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, 6.29); ctx.fill();
-  }
-  for (const m of S.meteors) {
-    const grad = ctx.createLinearGradient(m.x, m.y, m.x - 120, m.y - 62);
-    grad.addColorStop(0, 'rgba(255,255,255,' + (0.95 * m.life).toFixed(2) + ')');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.strokeStyle = grad; ctx.lineWidth = 2.6; ctx.beginPath();
-    ctx.moveTo(m.x, m.y); ctx.lineTo(m.x - 120, m.y - 62); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,246,210,' + m.life.toFixed(2) + ')';
-    ctx.beginPath(); ctx.arc(m.x, m.y, 3, 0, 6.29); ctx.fill();
-  }
-  const cycle = (S.t % 17) / 17;
-  if (cycle < 0.045 && S.weather.name !== 'Meteor shower') {
-    const p = cycle / 0.045, sx = 880 + p * 260, sy = 70 + p * 110;
-    const grad = ctx.createLinearGradient(sx, sy, sx - 110, sy - 46);
-    grad.addColorStop(0, 'rgba(255,255,255,0.95)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.strokeStyle = grad; ctx.lineWidth = 2.4; ctx.beginPath();
-    ctx.moveTo(sx, sy); ctx.lineTo(sx - 110, sy - 46); ctx.stroke();
-  }
-  // crescent moon rises, sun sinks
-  const moonY = lerp(230, 92, d);
-  ctx.fillStyle = '#f7ecd2'; ctx.beginPath(); ctx.arc(1136, moonY, 26, 0, 6.29); ctx.fill();
-  ctx.fillStyle = mixColor('#4a2a6e', '#1c1142', d); ctx.beginPath(); ctx.arc(1150, moonY - 8, 22, 0, 6.29); ctx.fill();
-  const sunX = 906, sunY = HORIZON - 58 + d * 66;
-  const glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 200);
-  glow.addColorStop(0, 'rgba(255,214,140,' + (0.85 - d * 0.45).toFixed(2) + ')');
-  glow.addColorStop(1, 'rgba(255,160,90,0)');
-  ctx.fillStyle = glow; ctx.fillRect(sunX - 210, sunY - 210, 420, 420);
-  ctx.fillStyle = mixColor('#ffe3a3', '#ff9d7a', d); ctx.beginPath(); ctx.arc(sunX, sunY, 44, 0, 6.29); ctx.fill();
-  ctx.fillStyle = mixColor('#fff3cf', '#ffc4a3', d); ctx.beginPath(); ctx.arc(sunX, sunY, 34, 0, 6.29); ctx.fill();
-  // clouds tinted by dusk
-  ctx.fillStyle = 'rgba(255,' + Math.round(lerp(190, 140, d)) + ',170,' + (0.5 - d * 0.22).toFixed(2) + ')';
-  const clouds = [[210, 128, 1.2], [520, 92, 0.9], [760, 168, 1.35], [1080, 120, 0.8], [120, 230, 0.85]];
-  for (const [cx, cy, s] of clouds) {
-    const drift = ((cx + S.t * 4) % (W + 320)) - 160;
-    for (const [ox, oy, r] of [[0, 0, 46], [52, 8, 36], [-54, 10, 34], [8, -18, 34]]) {
-      ctx.beginPath(); ctx.ellipse(drift + ox * s, cy + oy * s, r * s * 1.5, r * s * 0.52, 0, 0, 6.29); ctx.fill();
-    }
-  }
-  // three parallax headland layers
-  const layers = [
-    ['rgba(120,66,120,0.55)', 118, 300, 920],
-    ['rgba(84,44,96,0.78)', 88, 340, 880],
-    ['rgba(48,26,70,0.94)', 50, 260, 900],
-  ];
-  for (const [color, peak, cx1, cx2] of layers) {
-    ctx.fillStyle = color;
-    ctx.beginPath(); ctx.moveTo(0, HORIZON);
-    ctx.quadraticCurveTo(cx1, HORIZON - peak, 620, HORIZON - peak * 0.34);
-    ctx.quadraticCurveTo(cx2, HORIZON - peak * 0.8, W, HORIZON - 16);
-    ctx.lineTo(W, HORIZON); ctx.closePath(); ctx.fill();
-  }
-  // gulls
-  ctx.strokeStyle = 'rgba(40,22,58,0.85)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-  for (const b of S.birds) {
-    const flap = Math.sin(b.p) * 5;
-    ctx.beginPath();
-    ctx.moveTo(b.x - 11, b.y + flap); ctx.quadraticCurveTo(b.x - 4, b.y - 4, b.x, b.y);
-    ctx.quadraticCurveTo(b.x + 4, b.y - 4, b.x + 11, b.y + flap); ctx.stroke();
-  }
-}
-function drawSea() {
-  const d = dayProgress();
-  const g = ctx.createLinearGradient(0, HORIZON, 0, H);
-  g.addColorStop(0, mixColor('#96507a', '#5d3572', d));
-  g.addColorStop(0.25, mixColor('#6b3d7d', '#3d2563', d));
-  g.addColorStop(1, mixColor('#2f2060', '#170f3d', d));
-  ctx.fillStyle = g; ctx.fillRect(0, HORIZON, W, H - HORIZON);
-  if (S.weather.name === 'Golden tide') {
-    const gg = ctx.createLinearGradient(0, HORIZON, 0, H);
-    gg.addColorStop(0, 'rgba(255,190,80,0.30)'); gg.addColorStop(1, 'rgba(255,150,60,0.06)');
-    ctx.fillStyle = gg; ctx.fillRect(0, HORIZON, W, H - HORIZON);
-  }
-  // sun glitter path
-  for (let i = 0; i < 64; i++) {
-    const y = HORIZON + 8 + i * 3.9;
-    const spread = 26 + i * 2.6;
-    const x = 906 + Math.sin(i * 12.9898 + Math.floor(S.t * 2.4) * 3.7) * spread;
-    const w = 14 + (i % 5) * 9;
-    ctx.fillStyle = 'rgba(255,' + (190 + (i % 4) * 14) + ',120,' + ((0.36 - i * 0.0035) * (1 - d * 0.55)).toFixed(3) + ')';
-    roundRect(x - w / 2, y, w, 3, 2); ctx.fill();
-  }
-  // moon glitter as night falls
-  if (d > 0.35) for (let i = 0; i < 34; i++) {
-    const y = HORIZON + 10 + i * 6.4;
-    const x = 1136 + Math.sin(i * 7.31 + Math.floor(S.t * 2) * 2.9) * (16 + i * 1.7);
-    ctx.fillStyle = 'rgba(230,238,255,' + ((d - 0.35) * 0.5 * (1 - i / 40)).toFixed(3) + ')';
-    roundRect(x - 9, y, 18, 2.6, 1.4); ctx.fill();
-  }
-  // pier + lantern reflections: wobbling warm streaks under the deck
-  for (const lx of [108, 330, 470]) {
-    for (let i = 0; i < 15; i++) {
-      const y = PIER_Y + 26 + i * 12;
-      const wob = Math.sin(S.t * 2.6 + i * 1.7 + lx) * (4 + i * 1.1);
-      ctx.fillStyle = 'rgba(255,196,110,' + (0.20 - i * 0.011).toFixed(3) + ')';
-      roundRect(lx + wob - 13 + i, y, 26 - i, 3.4, 2); ctx.fill();
-    }
-  }
-  // angler reflection smudge
-  ctx.fillStyle = 'rgba(196,85,59,0.16)';
-  for (let i = 0; i < 8; i++) {
-    const wob = Math.sin(S.t * 2.2 + i * 2.1) * 6;
-    roundRect(ANGLER_X - 16 + wob, PIER_Y + 30 + i * 13, 34 - i * 2, 4, 2); ctx.fill();
-  }
-  // drifting surface lines
-  ctx.strokeStyle = 'rgba(255,220,200,0.16)'; ctx.lineWidth = 2;
-  for (let i = 0; i < 26; i++) {
-    const y = HORIZON + 18 + i * 9.4;
-    const x = ((i * 173 + S.t * (10 + i % 4 * 5)) % (W + 160)) - 80;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 34 + (i % 3) * 18, y); ctx.stroke();
-  }
-  // fish shadows (bigger silhouettes hint at rare fish)
-  for (const sh of S.shadows) {
-    ctx.save(); ctx.translate(sh.x, sh.y); ctx.scale((sh.v > 0 ? 1 : -1) * sh.s, sh.s);
-    ctx.fillStyle = 'rgba(24,14,48,0.5)';
-    ctx.beginPath(); ctx.ellipse(0, 0, 30, 9, 0, 0, 6.29); ctx.fill();
-    const wag = Math.sin(sh.p) * 5;
-    ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(-44, -9 + wag); ctx.lineTo(-44, 9 + wag); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  }
-  if (S.weather.name === 'Soft breeze') {
-    ctx.strokeStyle = 'rgba(220,240,255,0.28)'; ctx.lineWidth = 2;
-    for (let i = 0; i < 7; i++) {
-      const x = ((i * 211 + S.t * 190) % (W + 200)) - 100, y = 150 + i * 44;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 42, y - 7, x + 88, y); ctx.stroke();
-    }
-  }
-  if (S.weather.name === 'Sea mist') {
-    for (let i = 0; i < 6; i++) {
-      const y = 380 + i * 46;
-      const x = ((i * 337 + S.t * 26) % (W + 700)) - 350;
-      const mg = ctx.createRadialGradient(x, y, 10, x, y, 340);
-      mg.addColorStop(0, 'rgba(226,232,245,0.20)'); mg.addColorStop(1, 'rgba(226,232,245,0)');
-      ctx.fillStyle = mg;
-      ctx.beginPath(); ctx.ellipse(x, y, 340, 52, 0, 0, 6.29); ctx.fill();
-    }
-  }
-}
-function drawLighthouse() {
-  const d = dayProgress();
-  const x = 1178, base = HORIZON + 6;
-  ctx.fillStyle = '#2c1c4a'; ctx.fillRect(x - 44, base - 6, 96, 14);
-  for (let i = 0; i < 5; i++) {
-    ctx.fillStyle = i % 2 ? '#e8e2d4' : '#c94f4f';
-    const wTop = 17 - i * 1.1, wBot = 19 - i * 1.1, y = base - 8 - (i + 1) * 27;
-    ctx.beginPath();
-    ctx.moveTo(x - wBot, y + 27); ctx.lineTo(x - wTop, y); ctx.lineTo(x + wTop, y); ctx.lineTo(x + wBot, y + 27);
-    ctx.closePath(); ctx.fill();
-  }
-  const lampY = base - 8 - 5 * 27 - 12;
-  const sweep = Math.sin(S.t * 0.45) * 46;
-  const beam = ctx.createLinearGradient(x, lampY, x - 470, lampY + 66 + sweep);
-  beam.addColorStop(0, 'rgba(255,236,170,' + (0.22 + d * 0.42).toFixed(2) + ')');
-  beam.addColorStop(1, 'rgba(255,236,170,0)');
-  ctx.fillStyle = beam;
-  ctx.beginPath(); ctx.moveTo(x - 6, lampY - 6); ctx.lineTo(x - 480, lampY + 18 + sweep);
-  ctx.lineTo(x - 480, lampY + 112 + sweep); ctx.lineTo(x - 6, lampY + 10); ctx.closePath(); ctx.fill();
-  const lampGlow = ctx.createRadialGradient(x, lampY, 2, x, lampY, 54 + d * 40);
-  lampGlow.addColorStop(0, 'rgba(255,233,168,' + (0.4 + d * 0.45).toFixed(2) + ')');
-  lampGlow.addColorStop(1, 'rgba(255,233,168,0)');
-  ctx.fillStyle = lampGlow; ctx.fillRect(x - 100, lampY - 100, 200, 200);
-  ctx.fillStyle = '#33224f'; ctx.fillRect(x - 13, lampY - 14, 26, 26);
-  ctx.fillStyle = '#ffe9a8'; ctx.fillRect(x - 8, lampY - 9, 16, 16);
-  ctx.fillStyle = '#241740';
-  ctx.beginPath(); ctx.moveTo(x - 16, lampY - 14); ctx.lineTo(x, lampY - 30); ctx.lineTo(x + 16, lampY - 14); ctx.closePath(); ctx.fill();
-}
-function drawLantern(lx, scale) {
-  const ly = PIER_Y - 108 * scale;
-  const glow = ctx.createRadialGradient(lx, ly, 4, lx, ly, 92 * scale);
-  const pulse = 0.3 + Math.sin(S.t * 2.1 + lx) * 0.07 + dayProgress() * 0.22;
-  glow.addColorStop(0, 'rgba(255,205,120,' + pulse.toFixed(3) + ')'); glow.addColorStop(1, 'rgba(255,205,120,0)');
-  ctx.fillStyle = glow; ctx.fillRect(lx - 96 * scale, ly - 96 * scale, 192 * scale, 192 * scale);
-  ctx.fillStyle = '#2c1c4a'; ctx.fillRect(lx - 3, ly, 6, PIER_Y - ly);
-  ctx.strokeStyle = '#2c1c4a'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(lx, ly - 26 * scale); ctx.lineTo(lx, ly - 15 * scale); ctx.stroke();
-  ctx.fillStyle = '#ffdf9e'; roundRect(lx - 12 * scale, ly - 16 * scale, 24 * scale, 30 * scale, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(255,150,60,0.55)';
-  ctx.beginPath(); ctx.ellipse(lx, ly, 5 * scale, 9 * scale, 0, 0, 6.29); ctx.fill();
-  ctx.strokeStyle = '#2c1c4a'; ctx.lineWidth = 3;
-  roundRect(lx - 12 * scale, ly - 16 * scale, 24 * scale, 30 * scale, 7); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(lx - 15 * scale, ly - 16 * scale); ctx.lineTo(lx, ly - 27 * scale); ctx.lineTo(lx + 15 * scale, ly - 16 * scale); ctx.stroke();
-}
-function drawPier() {
-  ctx.fillStyle = '#3d2757';
-  for (const px of [70, 250, 430]) ctx.fillRect(px, PIER_Y + 14, 20, H - PIER_Y);
-  ctx.fillStyle = 'rgba(24,14,44,0.55)';
-  for (const px of [70, 250, 430]) ctx.fillRect(px - 4, H - 26, 28, 8);
-  for (let i = 0; i < 9; i++) {
-    ctx.fillStyle = i % 2 ? '#7a4b38' : '#86543f';
-    ctx.fillRect(i * 62, PIER_Y, 60, 17);
-  }
-  ctx.fillStyle = '#5d382a'; ctx.fillRect(0, PIER_Y + 17, 558, 7);
-  drawLantern(108, 1);
-  drawLantern(470, 0.82);
-  // string of warm bulbs between lanterns
-  ctx.strokeStyle = 'rgba(44,28,74,0.8)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(108, PIER_Y - 122);
-  ctx.quadraticCurveTo(289, PIER_Y - 78, 470, PIER_Y - 100); ctx.stroke();
-  for (let i = 1; i < 9; i++) {
-    const p = i / 9;
-    const bx = lerp(108, 470, p), by = lerp(PIER_Y - 122, PIER_Y - 100, p) + Math.sin(p * Math.PI) * 22;
-    const tw = 0.65 + Math.sin(S.t * 3 + i * 1.9) * 0.35;
-    ctx.fillStyle = 'rgba(255,214,140,' + (0.35 * tw).toFixed(2) + ')';
-    ctx.beginPath(); ctx.arc(bx, by + 7, 11, 0, 6.29); ctx.fill();
-    ctx.fillStyle = '#ffe2a0';
-    ctx.beginPath(); ctx.arc(bx, by + 7, 4, 0, 6.29); ctx.fill();
-  }
-  // crate
-  ctx.fillStyle = '#6e4630'; roundRect(452, PIER_Y - 34, 58, 34, 4); ctx.fill();
-  ctx.strokeStyle = '#4e2f20'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(452, PIER_Y - 17); ctx.lineTo(510, PIER_Y - 17); ctx.stroke();
-  roundRect(452, PIER_Y - 34, 58, 34, 4); ctx.stroke();
-  // basket with latest catch tails-up
-  const bx = 196, by = PIER_Y;
-  ctx.fillStyle = '#2e6f8e';
-  ctx.beginPath(); ctx.moveTo(bx - 27, by - 40); ctx.lineTo(bx + 27, by - 40); ctx.lineTo(bx + 21, by); ctx.lineTo(bx - 21, by); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#3d8db3'; ctx.fillRect(bx - 28, by - 45, 56, 8);
-  S.catchLog.slice(-3).forEach((c, i) => {
-    ctx.save(); ctx.translate(bx - 14 + i * 14, by - 44); ctx.rotate(-0.5 + i * 0.45);
-    ctx.fillStyle = c.sp.fin;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-9, -20); ctx.lineTo(9, -20); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  });
-  if (S.catchLog.length) text('×' + S.catchLog.length + '/' + basketCap(), bx + 36, by - 26, 16, '#ffffff', 'left', 700);
-  // fireflies drifting over the pier
-  for (const f of S.fireflies) {
-    const a = 0.25 + dayProgress() * 0.6;
-    const tw = 0.5 + 0.5 * Math.sin(S.t * 2.6 + f.p * 3);
-    ctx.fillStyle = 'rgba(255,236,160,' + (a * tw).toFixed(2) + ')';
-    ctx.beginPath(); ctx.arc(f.x, f.y, 2.2, 0, 6.29); ctx.fill();
-    ctx.fillStyle = 'rgba(255,236,160,' + (a * tw * 0.25).toFixed(2) + ')';
-    ctx.beginPath(); ctx.arc(f.x, f.y, 6, 0, 6.29); ctx.fill();
-  }
-}
-function drawFishShape(sp, x, y, scale, flip, leapTilt, silhouette) {
-  ctx.save(); ctx.translate(x, y); ctx.scale((flip ? -1 : 1) * scale * sp.size, scale * sp.size);
-  ctx.rotate(leapTilt || 0);
-  if (sp.glow && !silhouette) { ctx.shadowColor = sp.glow; ctx.shadowBlur = 26; }
-  ctx.fillStyle = silhouette ? '#241740' : sp.fin;
-  ctx.beginPath(); ctx.moveTo(-34, 0); ctx.quadraticCurveTo(-58, -24, -64, -30);
-  ctx.quadraticCurveTo(-52, 0, -64, 30); ctx.quadraticCurveTo(-58, 24, -34, 0); ctx.fill();
-  if (silhouette) {
-    ctx.fillStyle = '#241740';
-    ctx.beginPath(); ctx.ellipse(0, 0, 46, 25, 0, 0, 6.29); ctx.fill();
-    ctx.restore(); return;
-  }
-  const g = ctx.createLinearGradient(0, -26, 0, 26);
-  g.addColorStop(0, sp.body); g.addColorStop(1, sp.fin);
-  ctx.fillStyle = g;
-  if (sp.mark === 'glass') ctx.globalAlpha = 0.82;
-  ctx.beginPath(); ctx.ellipse(0, 0, 46, 25, 0, 0, 6.29); ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(255,255,255,0.28)';
-  ctx.beginPath(); ctx.ellipse(4, 11, 34, 11, 0, 0, Math.PI); ctx.fill();
-  ctx.save();
-  ctx.beginPath(); ctx.ellipse(0, 0, 46, 25, 0, 0, 6.29); ctx.clip();
-  ctx.fillStyle = 'rgba(40,20,60,0.35)'; ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-  if (sp.mark === 'stripe' || sp.mark === 'bands') {
-    for (const ox of [-24, -6, 12]) { ctx.beginPath(); ctx.ellipse(ox, 0, 6, 27, 0.18, 0, 6.29); ctx.fill(); }
-  } else if (sp.mark === 'scales') {
-    ctx.lineWidth = 2;
-    for (let r = -2; r < 3; r++) for (let c = -3; c < 4; c++) {
-      ctx.beginPath(); ctx.arc(c * 13 + (r % 2) * 6, r * 10, 8, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-    }
-  } else if (sp.mark === 'spots') {
-    for (const [ox, oy] of [[-26, -8], [-8, 6], [10, -12], [22, 8], [-16, 14], [2, -2]]) {
-      ctx.beginPath(); ctx.arc(ox, oy, 4.6, 0, 6.29); ctx.fill();
-    }
-  } else if (sp.mark === 'patch' || sp.mark === 'crown') {
-    ctx.fillStyle = sp.mark === 'crown' ? 'rgba(214,69,65,0.8)' : 'rgba(224,120,60,0.75)';
-    ctx.beginPath(); ctx.ellipse(-12, -8, 20, 13, 0.5, 0, 6.29); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(18, 10, 15, 10, -0.4, 0, 6.29); ctx.fill();
-    if (sp.mark === 'crown') {
-      ctx.fillStyle = '#ffd166';
-      ctx.beginPath();
-      ctx.moveTo(14, -24); ctx.lineTo(18, -38); ctx.lineTo(24, -27); ctx.lineTo(30, -40);
-      ctx.lineTo(35, -27); ctx.lineTo(41, -37); ctx.lineTo(43, -22); ctx.closePath(); ctx.fill();
-    }
-  } else if (sp.mark === 'glass') {
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-40, 0); ctx.quadraticCurveTo(0, -7, 42, 0); ctx.stroke();
-    for (let i = 0; i < 6; i++) {
-      ctx.beginPath(); ctx.moveTo(-30 + i * 13, -3);
-      ctx.quadraticCurveTo(-27 + i * 13, 8, -24 + i * 13, 15); ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(255,150,170,0.85)';
-    ctx.beginPath(); ctx.ellipse(8, 2, 10, 6, 0.3, 0, 6.29); ctx.fill();
-  } else if (sp.mark === 'lantern') {
-    ctx.fillStyle = 'rgba(159,232,255,0.95)';
-    for (let i = 0; i < 7; i++) {
-      ctx.beginPath(); ctx.arc(-34 + i * 12, 12 + Math.sin(i * 1.4) * 3, 3.2, 0, 6.29); ctx.fill();
-    }
-  } else if (sp.mark === 'stars') {
-    ctx.fillStyle = 'rgba(255,246,200,0.95)';
-    for (const [ox, oy] of [[-28, -6], [-10, 8], [6, -12], [20, 4], [-18, -16], [30, -6]]) {
-      ctx.beginPath();
-      for (let k = 0; k < 5; k++) {
-        const a = -Math.PI / 2 + k * (Math.PI * 4 / 5);
-        const px = ox + Math.cos(a) * 5.4, py = oy + Math.sin(a) * 5.4;
-        k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-      }
-      ctx.closePath(); ctx.fill();
-    }
-  } else if (sp.mark === 'aurora') {
-    for (let i = 0; i < 4; i++) {
-      ctx.strokeStyle = ['rgba(127,245,221,0.8)', 'rgba(140,170,255,0.7)', 'rgba(255,160,220,0.6)', 'rgba(255,240,170,0.6)'][i];
-      ctx.lineWidth = 5; ctx.beginPath();
-      ctx.moveTo(-44, -14 + i * 9);
-      ctx.bezierCurveTo(-14, -26 + i * 9, 16, 2 + i * 7, 44, -12 + i * 9);
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
-  ctx.fillStyle = sp.fin;
-  ctx.beginPath(); ctx.moveTo(-8, -22); ctx.quadraticCurveTo(6, -40, 20, -23); ctx.quadraticCurveTo(4, -17, -8, -22); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(8, 12); ctx.quadraticCurveTo(20, 28, 30, 16); ctx.quadraticCurveTo(16, 8, 8, 12); ctx.fill();
-  if (sp.mark === 'lantern') {
-    // glowing lure on a stalk
-    ctx.strokeStyle = sp.fin; ctx.lineWidth = 3.4;
-    ctx.beginPath(); ctx.moveTo(24, -20); ctx.quadraticCurveTo(38, -44, 56, -38); ctx.stroke();
-    const lg = ctx.createRadialGradient(58, -36, 1, 58, -36, 26);
-    lg.addColorStop(0, 'rgba(200,245,255,0.95)'); lg.addColorStop(1, 'rgba(159,232,255,0)');
-    ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(58, -36, 26, 0, 6.29); ctx.fill();
-    ctx.fillStyle = '#e8fbff'; ctx.beginPath(); ctx.arc(58, -36, 6, 0, 6.29); ctx.fill();
-  }
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(30, -6, 6.4, 0, 6.29); ctx.fill();
-  ctx.fillStyle = '#241740'; ctx.beginPath(); ctx.arc(32, -6, 3.4, 0, 6.29); ctx.fill();
-  ctx.strokeStyle = 'rgba(36,23,64,0.7)'; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.arc(42, 4, 6, 0.4, 2.2); ctx.stroke();
-  ctx.restore();
-}
-function rodTipNow() {
-  let bend = 0;
-  if (S.mode === 'charging') bend = -S.charge * 30;
-  if (S.mode === 'reeling') bend = 14 + S.tension * 32 + Math.sin(S.t * 14) * 2.4;
-  if (S.mode === 'bite') bend = 18;
-  return { x: ROD_TIP.x + bend * 0.4, y: ROD_TIP.y + bend };
-}
-function drawAngler() {
-  const x = ANGLER_X, feet = PIER_Y;
-  const lean = S.mode === 'charging' ? -S.charge * 0.17
-    : S.mode === 'reeling' ? 0.1 + Math.sin(S.t * 9) * 0.02
-    : Math.sin(S.t * 1.6) * 0.015;
-  ctx.save(); ctx.translate(x, feet); ctx.rotate(lean);
-  ctx.strokeStyle = '#33415e'; ctx.lineWidth = 15; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, -78); ctx.lineTo(-20, -8); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(0, -78); ctx.lineTo(26, -8); ctx.stroke();
-  ctx.fillStyle = '#241740';
-  roundRect(-38, -14, 34, 12, 5); ctx.fill();
-  roundRect(12, -14, 36, 12, 5); ctx.fill();
-  ctx.fillStyle = '#c4553b';
-  roundRect(-21, -152, 44, 82, 17); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.14)'; roundRect(-21, -152, 44, 20, 10); ctx.fill();
-  ctx.fillStyle = '#f2c49b'; ctx.beginPath(); ctx.arc(4, -172, 19, 0, 6.29); ctx.fill();
-  ctx.fillStyle = '#e8b84b';
-  ctx.beginPath(); ctx.ellipse(4, -186, 34, 8, 0, 0, 6.29); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(4, -192, 19, 12, 0, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = '#b84a3a'; ctx.fillRect(-15, -190, 38, 6);
-  ctx.strokeStyle = '#c4553b'; ctx.lineWidth = 13;
-  ctx.beginPath(); ctx.moveTo(12, -138); ctx.quadraticCurveTo(38, -128, 52, -112); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(8, -124); ctx.quadraticCurveTo(30, -110, 44, -96); ctx.stroke();
-  ctx.fillStyle = '#f2c49b';
-  ctx.beginPath(); ctx.arc(52, -112, 7.5, 0, 6.29); ctx.fill();
-  ctx.beginPath(); ctx.arc(44, -96, 7.5, 0, 6.29); ctx.fill();
-  ctx.restore();
-  const tip = rodTipNow();
-  const grip = { x: x + 40, y: feet - 104 };
-  ctx.strokeStyle = '#4a2f22'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(grip.x - 16, grip.y + 14);
-  ctx.quadraticCurveTo(lerp(grip.x, tip.x, 0.55), lerp(grip.y, tip.y, 0.55) - 16 - (S.mode === 'charging' ? S.charge * 22 : 0), tip.x, tip.y);
-  ctx.stroke();
-  ctx.fillStyle = '#8fa3b8'; ctx.beginPath(); ctx.arc(grip.x + 4, grip.y + 8, 10, 0, 6.29); ctx.fill();
-  ctx.fillStyle = '#54687e'; ctx.beginPath(); ctx.arc(grip.x + 4, grip.y + 8, 4.5, 0, 6.29); ctx.fill();
-  if (S.mode === 'caught' && S.lastCatch) {
-    const fx = x + 96, fy = feet - 128 + Math.sin(S.t * 3.2) * 5;
-    ctx.strokeStyle = '#c4553b'; ctx.lineWidth = 12;
-    ctx.beginPath(); ctx.moveTo(x + 16, feet - 140); ctx.quadraticCurveTo(x + 58, feet - 152, fx - 6, fy - 16); ctx.stroke();
-    drawFishShape(S.lastCatch.sp, fx, fy, 1.05, false, Math.sin(S.t * 3.2) * 0.14);
-  }
-}
-function lineEnd() {
-  if (S.mode === 'flying') {
-    const p = S.flyT;
-    return { x: lerp(S.flyFrom.x, S.flyTo.x, p), y: lerp(S.flyFrom.y, S.flyTo.y, p) - Math.sin(p * Math.PI) * 150 };
-  }
-  if (S.bobber) {
-    if (S.mode === 'reeling' && S.fish) {
-      const fx = lerp(S.bobber.x, ANGLER_X + 150, S.reelProgress);
-      const fy = S.bobber.y - S.fish.leap * 122;
-      return { x: fx - 44 * S.fish.sp.size, y: fy, fishX: fx, fishY: fy };
-    }
-    const bob = S.mode === 'bite' ? Math.abs(Math.sin(S.t * 16)) * 9 : Math.sin(S.t * 2.4) * 3;
-    return { x: S.bobber.x, y: S.bobber.y - bob };
-  }
-  return null;
-}
-function drawLineAndBobber() {
-  const tip = rodTipNow();
-  const end = lineEnd();
-  if (S.mode === 'charging') {
-    const t = castTarget();
-    const full = S.charge > 0.92;
-    ctx.strokeStyle = full ? 'rgba(255,209,102,0.95)' : 'rgba(255,255,255,0.45)';
-    ctx.lineWidth = full ? 3.4 : 2.2; ctx.setLineDash([3, 9]);
-    ctx.beginPath(); ctx.moveTo(tip.x, tip.y);
-    ctx.quadraticCurveTo((tip.x + t.x) / 2, Math.min(tip.y, t.y) - 190, t.x, t.y); ctx.stroke();
-    ctx.setLineDash([]);
-    // rotating target rings + depth label
-    for (let i = 0; i < 2; i++) {
-      ctx.strokeStyle = full ? 'rgba(255,209,102,0.95)' : 'rgba(160,230,255,0.85)';
-      ctx.lineWidth = 2.6;
-      ctx.setLineDash([14, 10]); ctx.lineDashOffset = S.t * (i ? -36 : 36);
-      ctx.beginPath(); ctx.ellipse(t.x, t.y + 4, 30 - i * 11, (30 - i * 11) * 0.32, 0, 0, 6.29); ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    // shadow fish hint under target in deep water
-    if (t.dist > 0.6) {
-      ctx.save(); ctx.translate(t.x - 8, t.y + 34); ctx.scale(1.15, 1.15);
-      ctx.fillStyle = 'rgba(20,12,44,0.55)';
-      ctx.beginPath(); ctx.ellipse(0, 0, 34, 10, 0, 0, 6.29); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(-32, 0); ctx.lineTo(-50, -10); ctx.lineTo(-50, 10); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-    const label = depthLabel(t.dist);
-    ctx.font = '800 16px "Segoe UI", system-ui, sans-serif';
-    const lw = ctx.measureText(label).width + 30;
-    ctx.fillStyle = 'rgba(28,17,54,0.85)'; roundRect(t.x - lw / 2, t.y - 52, lw, 30, 15); ctx.fill();
-    text(label, t.x, t.y - 36, 16, full ? '#ffd166' : '#aee6ff', 'center', 800);
-  }
-  if (!end) return;
-  const sag = S.mode === 'reeling' ? 8 : 46;
-  const hot = S.mode === 'reeling' && S.tension > 0.74;
-  const jitter = hot ? (Math.random() - 0.5) * (S.tension - 0.7) * 14 : 0;
-  ctx.strokeStyle = hot ? 'rgba(255,120,80,0.98)' : 'rgba(255,250,238,0.92)';
-  ctx.lineWidth = S.mode === 'reeling' ? 1.8 + S.tension * 1.8 : 2;
-  ctx.beginPath(); ctx.moveTo(tip.x, tip.y);
-  ctx.quadraticCurveTo((tip.x + end.x) / 2 + jitter, Math.max(tip.y, end.y) + sag, end.x, end.y);
-  ctx.stroke();
-  if (S.mode === 'reeling' && S.fish) {
-    const tilt = -0.5 + Math.sin(S.t * 5.2) * 0.35;
-    drawFishShape(S.fish.sp, end.fishX, end.fishY, 1.02, true, tilt);
-    if (S.fish.leap > 0.25 && Math.random() < 0.5) splash(end.fishX, S.bobber.y, 2);
-    if (S.fish.phase === 'surge') text('SURGE!', end.fishX, end.fishY - 64, 19, '#ff9d7a', 'center', 900);
-  } else if (S.bobber || S.mode === 'flying') {
-    ctx.save(); ctx.translate(end.x, end.y);
-    ctx.fillStyle = '#f4f1e8'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI); ctx.fill();
-    ctx.fillStyle = '#d64541'; ctx.beginPath(); ctx.arc(0, 0, 10, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#ffd166'; ctx.fillRect(-2, -19, 4, 10);
-    ctx.restore();
-    if (S.bobber) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
-      for (let i = 0; i < 3; i++) {
-        const r = 14 + ((S.t * 22 + i * 15) % 45);
-        ctx.globalAlpha = clamp(0.5 - r / 110, 0, 0.5);
-        ctx.beginPath(); ctx.ellipse(S.bobber.x, S.bobber.y + 5, r, r * 0.3, 0, 0, 6.29); ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-    }
-    if (S.mode === 'bite') {
-      // expanding shock rings
-      for (let i = 0; i < 3; i++) {
-        const r = 16 + ((S.biteRing * 130 + i * 26) % 78);
-        ctx.strokeStyle = 'rgba(255,209,102,' + clamp(0.85 - r / 110, 0, 0.85).toFixed(2) + ')';
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.ellipse(end.x, end.y + 4, r, r * 0.34, 0, 0, 6.29); ctx.stroke();
-      }
-      const pop = 1 + Math.sin(S.t * 18) * 0.16;
-      ctx.save(); ctx.translate(end.x, end.y - 58); ctx.scale(pop, pop);
-      ctx.strokeStyle = 'rgba(255,209,102,0.85)'; ctx.lineWidth = 3;
-      for (let i = 0; i < 8; i++) {
-        const a = i * Math.PI / 4 + S.t * 2;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * 24, Math.sin(a) * 24);
-        ctx.lineTo(Math.cos(a) * 34, Math.sin(a) * 34); ctx.stroke();
-      }
-      ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(0, 0, 21, 0, 6.29); ctx.fill();
-      text('!', 0, 2, 30, '#5d2b12', 'center', 900);
-      ctx.restore();
-    }
-  }
-}
-function drawParticles() {
-  for (const r of S.ripples) {
-    ctx.strokeStyle = 'rgba(255,255,255,' + (r.life * 0.4).toFixed(3) + ')'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.3, 0, 0, 6.29); ctx.stroke();
-  }
-  for (const p of S.particles) {
-    ctx.globalAlpha = clamp(p.life * 1.6, 0, 1);
-    ctx.fillStyle = p.color;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.29); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  for (const f of S.floaters) {
-    ctx.globalAlpha = clamp(f.life, 0, 1);
-    text(f.str, f.x, f.y, 24, f.color, 'center', 800);
-  }
-  ctx.globalAlpha = 1;
-}
-// ---------- HUD (corner badges, centre stays clean) + panels ----------
-const buttons = [];
-function badge(x, y, w, h) {
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
-  ctx.fillStyle = 'rgba(30,19,58,0.88)';
-  roundRect(x, y, w, h, 16); ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = 'rgba(255,255,255,0.17)'; ctx.lineWidth = 1.5;
-  roundRect(x, y, w, h, 16); ctx.stroke();
-}
-function button(id, x, y, w, h, label, fill) {
-  const hover = S.mouse.x >= x && S.mouse.x <= x + w && S.mouse.y >= y && S.mouse.y <= y + h;
-  ctx.save();
-  if (hover) { ctx.shadowColor = 'rgba(255,209,102,0.65)'; ctx.shadowBlur = 16; }
-  ctx.fillStyle = fill || (hover ? '#4a3673' : '#37265c');
-  roundRect(x, y, w, h - (hover ? 2 : 0), 12); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.6;
-  roundRect(x, y, w, h - (hover ? 2 : 0), 12); ctx.stroke();
-  ctx.restore();
-  text(label, x + w / 2, y + h / 2 - (hover ? 1 : 0), 18, '#ffffff', 'center', 700);
-  buttons.push({ id, x, y, w, h });
-}
-function panel(x, y, w, h, title) {
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 12;
-  const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, 'rgba(43,28,78,0.97)'); g.addColorStop(1, 'rgba(30,19,58,0.97)');
-  ctx.fillStyle = g; roundRect(x, y, w, h, 20); ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = 'rgba(255,209,102,0.4)'; ctx.lineWidth = 2;
-  roundRect(x, y, w, h, 20); ctx.stroke();
-  text(title, x + 30, y + 38, 30, '#ffe3a3', 'left', 800);
-}
-function drawHUD() {
-  buttons.length = 0;
-  // top-left: title + day clock
-  badge(16, 14, 316, 86);
-  text('EMBER COVE', 38, 42, 27, '#ffe3a3', 'left', 900);
-  const mins = Math.floor(S.dayLeft / 60), secs = Math.floor(S.dayLeft % 60);
-  text('Day ' + S.day + ' · ' + mins + ':' + String(secs).padStart(2, '0') + ' to last light', 38, 70, 16.5, '#e8dcff', 'left', 700);
-  ctx.fillStyle = 'rgba(255,255,255,0.16)'; roundRect(38, 86, 270, 6, 3); ctx.fill();
-  const dg = ctx.createLinearGradient(38, 0, 308, 0);
-  dg.addColorStop(0, '#ffb26b'); dg.addColorStop(1, '#8a5fd6');
-  ctx.fillStyle = dg; roundRect(38, 86, 270 * clamp(S.dayLeft / DAY_LEN, 0, 1), 6, 3); ctx.fill();
-  // top-right: coins + catch + buttons
-  badge(848, 14, 416, 86);
-  ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(882, 44, 14, 0, 6.29); ctx.fill();
-  text('c', 882, 45, 17, '#7a4d10', 'center', 900);
-  text(S.coins + ' coins', 906, 44, 22, '#ffffff', 'left', 800);
-  drawFishShape(SPECIES[1], 884, 76, 0.4, false, 0);
-  text('Catch × ' + S.totalCaught + ' · ' + unsoldValue() + ' unsold · dex ' + S.dex.size + '/10', 916, 80, 16.5, '#e8dcff', 'left', 700);
-  button('log', 1062, 24, 92, 42, 'Log [L]');
-  button('shop', 1164, 24, 88, 42, 'Shop [B]');
-  if (S.streak >= 2) {
-    badge(1096, 108, 156, 38);
-    text('🔥 streak ×' + S.streak, 1174, 128, 18, '#ffd9a0', 'center', 800);
-  }
-  // message ribbon, top centre
-  ctx.font = '650 20px "Segoe UI", system-ui, sans-serif';
-  const ribbonW = Math.min(470, ctx.measureText(S.message).width + 56);
-  ctx.fillStyle = 'rgba(28,17,54,0.84)';
-  roundRect((W - ribbonW) / 2, 20, ribbonW, 44, 22); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,209,102,0.38)'; ctx.lineWidth = 1.4;
-  roundRect((W - ribbonW) / 2, 20, ribbonW, 44, 22); ctx.stroke();
-  text(S.message, W / 2, 43, 18, '#fff4e0', 'center', 650);
-  // weather banner
-  if (S.banner) {
-    const a = clamp(Math.min(S.banner.life, 3.2 - S.banner.life + 0.4), 0, 1);
-    ctx.globalAlpha = a;
-    badge(440, 84, 400, 74);
-    text('✦ ' + S.banner.text + ' ✦', 640, 110, 27, '#ffe3a3', 'center', 900);
-    text(S.banner.sub, 640, 140, 16.5, '#cfe8ff', 'center', 650);
-    ctx.globalAlpha = 1;
-  }
-  // bottom-left: weather chip
-  badge(16, H - 62, 330, 48);
-  text('☁ ' + S.weather.name, 36, H - 38, 18, '#ffffff', 'left', 800);
-  text(S.weather.note, 36, H - 38, 1, 'rgba(0,0,0,0)', 'left', 400);
-  // bottom-right: hint chip
-  const hint = S.mode === 'reeling' ? 'Hold: reel · Release: ease off · keep tension green'
-    : S.mode === 'charging' ? 'Release SPACE / mouse to cast'
-    : S.mode === 'bite' ? 'Strike now!'
-    : 'Hold SPACE / mouse: cast · L log · B shop';
-  ctx.font = '600 17px "Segoe UI", system-ui, sans-serif';
-  const hw = ctx.measureText(hint).width + 44;
-  badge(W - hw - 16, H - 62, hw, 48);
-  text(hint, W - hw / 2 - 16, H - 38, 17, '#e8dcff', 'center', 600);
-
-  if (S.mode === 'charging') {
-    const bx = ANGLER_X - 90, by = 196, bw = 260;
-    ctx.fillStyle = 'rgba(28,17,54,0.88)'; roundRect(bx, by, bw, 30, 15); ctx.fill();
-    const cg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-    cg.addColorStop(0, '#8fd18b'); cg.addColorStop(0.6, '#ffd166'); cg.addColorStop(1, '#ff7d6b');
-    ctx.fillStyle = cg; roundRect(bx + 4, by + 4, (bw - 8) * S.charge, 22, 11); ctx.fill();
-    if (S.charge > 0.92) { ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.6; roundRect(bx, by, bw, 30, 15); ctx.stroke(); }
-    text('CAST POWER', bx + bw / 2, by - 16, 15, '#ffe3a3', 'center', 800);
-  }
-  if (S.mode === 'reeling' && S.fish) {
-    const px = 742, py = 528, pw = 472, ph = 108;
-    ctx.fillStyle = 'rgba(28,17,54,0.92)'; roundRect(px, py, pw, ph, 16); ctx.fill();
-    ctx.strokeStyle = S.tension > 0.74 ? 'rgba(255,120,80,0.9)' : 'rgba(255,255,255,0.2)';
-    ctx.lineWidth = 2; roundRect(px, py, pw, ph, 16); ctx.stroke();
-    text('LINE TENSION', px + 22, py + 26, 17, '#ffe3a3', 'left', 800);
-    text(S.fish.sp.name + ' · ' + S.fish.phase.toUpperCase(), px + pw - 22, py + 26, 17, RARITY_COLOR[S.fish.sp.rarity], 'right', 800);
-    const tx = px + 22, tw = pw - 44, ty = py + 44;
-    ctx.fillStyle = '#a03d3d'; roundRect(tx, ty, tw, 20, 10); ctx.fill();
-    ctx.fillStyle = '#4fae62'; ctx.fillRect(tx + tw * 0.34, ty, tw * 0.4, 20);
-    ctx.fillStyle = '#fff';
-    const needle = tx + tw * clamp(S.tension, 0, 1);
-    roundRect(needle - 3.5, ty - 6, 7, 32, 3.5); ctx.fill();
-    text('REELING IN', px + 22, py + 88, 16, '#c9b8e8', 'left', 700);
-    ctx.fillStyle = 'rgba(255,255,255,0.16)'; roundRect(px + 140, py + 79, pw - 162, 15, 7.5); ctx.fill();
-    ctx.fillStyle = '#6ec6ff'; roundRect(px + 140, py + 79, (pw - 162) * clamp(S.reelProgress, 0, 1), 15, 7.5); ctx.fill();
-  }
-  if (S.mode === 'caught' && S.lastCatch) {
-    const c = S.lastCatch, px = 742, py = 500, pw = 472, ph = 136;
-    ctx.fillStyle = 'rgba(28,17,54,0.94)'; roundRect(px, py, pw, ph, 16); ctx.fill();
-    ctx.strokeStyle = RARITY_COLOR[c.rarity]; ctx.lineWidth = 2.4; roundRect(px, py, pw, ph, 16); ctx.stroke();
-    drawFishShape(c.sp, px + 84, py + 66, 1.0, false, 0);
-    text(c.name, px + 168, py + 40, 27, '#ffffff', 'left', 850);
-    text(c.rarity + ' · ' + c.kg.toFixed(1) + ' kg · worth ' + c.value, px + 168, py + 72, 19, RARITY_COLOR[c.rarity], 'left', 700);
-    if (S.perfect) text('★ PERFECT REEL +15 ★', px + 168, py + 102, 18, '#ffd166', 'left', 850);
-    else text('Press SPACE to cast again', px + 168, py + 102, 17, '#c9b8e8', 'left', 600);
-  }
-  // achievement popup
-  if (S.achPopup) {
-    const a = S.achPopup.a, slide = clamp(3 - S.achPopup.life, 0, 0.35) / 0.35;
-    const px = lerp(-340, 16, slide), py = 116;
-    badge(px, py, 320, 66);
-    ctx.strokeStyle = 'rgba(255,209,102,0.7)'; ctx.lineWidth = 2; roundRect(px, py, 320, 66, 16); ctx.stroke();
-    text(a.icon, px + 36, py + 34, 30, '#ffffff', 'center', 700);
-    text('ACHIEVEMENT', px + 66, py + 22, 13, '#ffd166', 'left', 900);
-    text(a.name, px + 66, py + 45, 20, '#ffffff', 'left', 800);
-  }
-  // first-day tutorial steps
-  if (!S.tutorialDone && S.day === 1 && !['log', 'shop', 'summary'].includes(S.mode)) {
-    const step = S.mode === 'charging' || S.mode === 'flying' ? 1
-      : S.mode === 'waiting' || S.mode === 'bite' ? 2
-      : S.mode === 'reeling' ? 3 : 0;
-    const steps = ['① Hold SPACE to charge your cast', '② Wait for the ! then strike fast', '③ Keep tension in the green zone'];
-    badge(16, 196, 352, 128);
-    text('HOW TO FISH', 38, 220, 15, '#ffd166', 'left', 900);
-    steps.forEach((s, i) => {
-      const active = i === step;
-      if (active) { ctx.fillStyle = 'rgba(255,209,102,0.16)'; roundRect(28, 238 + i * 30, 328, 27, 9); ctx.fill(); }
-      text((active ? '➤ ' : '   ') + s, 38, 252 + i * 30, 16.5, active ? '#ffffff' : '#b9a8d9', 'left', active ? 800 : 600);
-    });
-  }
-}
-function drawLogPanel() {
-  ctx.fillStyle = 'rgba(16,9,36,0.55)'; ctx.fillRect(0, 0, W, H);
-  const px = 250, py = 92, pw = 780, ph = 552;
-  panel(px, py, pw, ph, 'Catch Log — Day ' + S.day);
-  text(S.catchLog.length + '/' + basketCap() + ' fish in the basket · value ' + unsoldValue() + ' · dex ' + S.dex.size + '/10', px + 30, py + 74, 18, '#c9b8e8', 'left', 600);
-  const rows = S.catchLog.slice(-4).reverse();
-  if (!rows.length) text('Nothing yet — the cove is waiting.', px + 30, py + 122, 20, '#ffffff', 'left', 600);
-  rows.forEach((c, i) => {
-    const ry = py + 110 + i * 40;
-    ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(255,255,255,0.09)';
-    roundRect(px + 22, ry - 18, pw - 44, 36, 10); ctx.fill();
-    drawFishShape(c.sp, px + 66, ry, 0.48, false, 0);
-    text(c.name, px + 116, ry, 20, '#ffffff', 'left', 750);
-    text(c.rarity, px + 360, ry, 17, RARITY_COLOR[c.rarity], 'left', 700);
-    text(c.kg.toFixed(1) + ' kg', px + 490, ry, 18, '#e8dcff', 'left', 600);
-    text('' + c.value, px + pw - 44, ry, 20, '#ffd166', 'right', 800);
-  });
-  // fish dex grid
-  const dy = py + 292;
-  text('FISH DEX', px + 30, dy, 16, '#ffd166', 'left', 900);
-  SPECIES.forEach((sp, i) => {
-    const gx = px + 30 + (i % 5) * 146, gy = dy + 18 + Math.floor(i / 5) * 58;
-    const got = S.dex.has(sp.name);
-    ctx.fillStyle = got ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.035)';
-    roundRect(gx, gy, 136, 52, 11); ctx.fill();
-    if (got) { ctx.strokeStyle = RARITY_COLOR[sp.rarity]; ctx.lineWidth = 1.6; roundRect(gx, gy, 136, 52, 11); ctx.stroke(); }
-    drawFishShape(sp, gx + 34, gy + 26, 0.38, false, 0, !got);
-    text(got ? sp.name.split(' ').slice(-1)[0] : '???', gx + 70, gy + 19, 14.5, got ? '#ffffff' : '#8d7bb5', 'left', 750);
-    text(got ? '✓ ' + sp.rarity.replace('Uncommon','Uncom.').replace('Legendary','Legend') : 'not caught', gx + 70, gy + 38, 12.5, got ? RARITY_COLOR[sp.rarity] : '#6d5b96', 'left', 650);
-  });
-  // achievement wall
-  const ay = py + ph - 104;
-  ACHIEVEMENTS.forEach((a, i) => {
-    const ax = px + 36 + i * 52;
-    const got = S.achievements.has(a.id);
-    ctx.globalAlpha = got ? 1 : 0.28;
-    ctx.fillStyle = got ? 'rgba(255,209,102,0.2)' : 'rgba(255,255,255,0.06)';
-    ctx.beginPath(); ctx.arc(ax, ay, 21, 0, 6.29); ctx.fill();
-    text(a.icon, ax, ay + 1, 21, '#ffffff', 'center', 700);
-    ctx.globalAlpha = 1;
-  });
-  text(S.achievements.size + '/' + ACHIEVEMENTS.length + ' achievements', px + pw - 30, ay, 16, '#c9b8e8', 'right', 650);
-  button('sell', px + 30, py + ph - 66, 260, 48, 'Sell all (' + unsoldValue() + ')', '#7a4d10');
-  button('close', px + pw - 170, py + ph - 66, 140, 48, 'Close [L]');
-}
-function drawShopPanel() {
-  ctx.fillStyle = 'rgba(16,9,36,0.55)'; ctx.fillRect(0, 0, W, H);
-  const px = 300, py = 96, pw = 680, ph = 544;
-  panel(px, py, pw, ph, 'Pier Shop');
-  text('Coins: ' + S.coins + ' · basket value ' + unsoldValue() + ' (' + S.catchLog.length + '/' + basketCap() + ' fish)', px + 30, py + 74, 18, '#c9b8e8', 'left', 600);
-  UPGRADES.forEach((u, i) => {
-    const ry = py + 100 + i * 76;
-    const lv = S.lv[u.key];
-    ctx.fillStyle = 'rgba(255,255,255,0.07)';
-    roundRect(px + 22, ry, pw - 44, 66, 14); ctx.fill();
-    text(u.icon, px + 52, ry + 34, 27, '#ffffff', 'center', 700);
-    text(u.name + '  Lv ' + lv + (lv >= 5 ? ' MAX' : ''), px + 86, ry + 24, 22, '#ffffff', 'left', 800);
-    text(u.desc, px + 86, ry + 48, 16, '#c9b8e8', 'left', 600);
-    for (let p = 0; p < 5; p++) {
-      ctx.fillStyle = p < lv ? '#ffd166' : 'rgba(255,255,255,0.2)';
-      ctx.beginPath(); ctx.arc(px + 392 + p * 23, ry + 33, 7.5, 0, 6.29); ctx.fill();
-    }
-    if (lv < 5) button('buy-' + u.key, px + pw - 178, ry + 10, 142, 46, 'Upgrade ' + upgradeCost(u),
-      S.coins >= upgradeCost(u) ? '#2e6f4e' : '#4a3a63');
-    else text('★ MAX ★', px + pw - 107, ry + 33, 18, '#ffd166', 'center', 850);
-  });
-  button('sell', px + 30, py + ph - 70, 300, 50, 'Sell catch (' + unsoldValue() + ')', '#7a4d10');
-  button('close', px + pw - 170, py + ph - 70, 140, 50, 'Close [B]');
-}
-function drawSummary() {
-  ctx.fillStyle = 'rgba(10,6,28,' + clamp(0.35 + S.summaryT * 0.3, 0, 0.68).toFixed(2) + ')';
-  ctx.fillRect(0, 0, W, H);
-  const px = 330, py = 96, pw = 620, ph = 536;
-  panel(px, py, pw, ph, 'Day ' + S.day + ' — Last Light');
-  if (S.bestToday) {
-    text('CATCH OF THE DAY', px + pw / 2, py + 86, 15, '#ffd166', 'center', 900);
-    const bob = Math.sin(S.t * 2.4) * 5;
-    drawFishShape(S.bestToday.sp, px + pw / 2, py + 146 + bob, 1.5, false, Math.sin(S.t * 2.4) * 0.08);
-    text(S.bestToday.name + ' · ' + S.bestToday.kg.toFixed(1) + ' kg · ' + S.bestToday.value + ' value',
-      px + pw / 2, py + 208, 21, RARITY_COLOR[S.bestToday.rarity], 'center', 800);
-  }
-  const lines = [
-    ['Fish caught today', '' + (S.soldToday + S.catchLog.length)],
-    ['Best streak', '×' + S.bestStreak],
-    ['Coins earned today', '' + S.earnedToday],
-    ['Still in basket', S.catchLog.length + ' fish · ' + unsoldValue() + ' value'],
-    ['Coin purse', '' + S.coins],
-    ['Fish dex', S.dex.size + ' / 10'],
-  ];
-  lines.forEach(([k, v], i) => {
-    const ry = py + 252 + i * 36;
-    text(k, px + 52, ry, 20, '#c9b8e8', 'left', 600);
-    text(v, px + pw - 52, ry, 21, '#ffffff', 'right', 800);
-  });
-  // grade stamp
-  const stampP = clamp((S.summaryT - 0.9) / 0.35, 0, 1);
-  if (stampP > 0) {
-    ctx.save();
-    ctx.translate(px + pw - 96, py + 118);
-    ctx.rotate(-0.24);
-    const sc = lerp(2.4, 1, stampP * stampP);
-    ctx.scale(sc, sc);
-    ctx.globalAlpha = stampP;
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(0, 0, 44, 0, 6.29); ctx.stroke();
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(0, 0, 37, 0, 6.29); ctx.stroke();
-    text(dayGrade(), 0, 3, 52, '#ffd166', 'center', 900);
-    ctx.restore();
-  }
-  // coin rain
-  for (const c of S.coinRain) {
-    const squish = Math.abs(Math.cos(c.p));
-    ctx.save(); ctx.translate(c.x, c.y); ctx.scale(Math.max(0.18, squish), 1);
-    ctx.fillStyle = '#f2c14e'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, 6.29); ctx.fill();
-    ctx.fillStyle = '#c98f1d'; ctx.beginPath(); ctx.arc(0, 0, 7.5, 0, 6.29); ctx.fill();
-    ctx.restore();
-  }
-  text('The basket sells itself at dawn.', px + pw / 2, py + ph - 96, 16, '#9d8ac4', 'center', 600);
-  button('nextday', px + pw / 2 - 130, py + ph - 76, 260, 54, 'Start Day ' + (S.day + 1), '#2e6f4e');
-}
-function draw() {
-  ctx.save();
-  if (S.shake > 0) ctx.translate((Math.random() - 0.5) * S.shake * 22, (Math.random() - 0.5) * S.shake * 14);
-  drawSky(); drawSea(); drawLighthouse(); drawPier();
-  drawLineAndBobber(); drawAngler(); drawParticles();
-  ctx.restore();
-  drawHUD();
-  if (S.mode === 'log') drawLogPanel();
-  if (S.mode === 'shop') drawShopPanel();
-  if (S.mode === 'summary') drawSummary();
-}
-// ---------- input ----------
-function press() {
-  audio();
-  if (S.mode === 'idle' || S.mode === 'caught') startCharge();
-  else if (S.mode === 'bite') strike();
-}
-function release() {
-  if (S.mode === 'charging') releaseCast();
-}
-function togglePanel(which) {
-  if (S.mode === which) { S.mode = 'idle'; return; }
-  if (['idle', 'caught', 'log', 'shop'].includes(S.mode)) { S.mode = which; sfx.click(); }
-}
-function hitButton(x, y) {
-  for (const b of buttons) {
-    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b.id;
-  }
-  return null;
-}
-function activate(id) {
-  audio(); sfx.click();
-  if (id === 'log') togglePanel('log');
-  else if (id === 'shop') togglePanel('shop');
-  else if (id === 'close') S.mode = 'idle';
-  else if (id === 'sell') { const g = sellAll(); if (g) S.message = 'Sold the basket for ' + g + ' coins'; }
-  else if (id.startsWith('buy-')) buyUpgrade(UPGRADES.find(u => u.key === id.slice(4)));
-  else if (id === 'nextday') nextDay();
-}
-window.addEventListener('keydown', e => {
-  if (e.repeat) return;
-  if (e.code === 'Space') { e.preventDefault(); held = true; press(); }
-  else if (e.code === 'KeyL') togglePanel('log');
-  else if (e.code === 'KeyB') togglePanel('shop');
-  else if (e.code === 'Escape' && (S.mode === 'log' || S.mode === 'shop')) S.mode = 'idle';
-  else if (e.code === 'Enter' && S.mode === 'summary') nextDay();
-});
-window.addEventListener('keyup', e => {
-  if (e.code === 'Space') { held = false; release(); }
-});
-function canvasPos(e) {
-  const r = cv.getBoundingClientRect();
-  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
-}
-cv.addEventListener('mousemove', e => { S.mouse = { ...canvasPos(e), down: S.mouse.down }; });
-cv.addEventListener('mousedown', e => {
-  const p = canvasPos(e); S.mouse = { ...p, down: true };
-  const id = hitButton(p.x, p.y);
-  if (id) { activate(id); return; }
-  held = true; press();
-});
-window.addEventListener('mouseup', () => {
-  if (S.mouse.down) release();
-  S.mouse.down = false; held = false;
-});
-cv.addEventListener('touchstart', e => {
-  e.preventDefault();
-  const p = canvasPos(e.touches[0]);
-  const id = hitButton(p.x, p.y);
-  if (id) { activate(id); return; }
-  held = true; press();
-}, { passive: false });
-cv.addEventListener('touchend', e => { e.preventDefault(); held = false; release(); }, { passive: false });
-
-// ---------- screenshot scenes (?scene=cast|hook|log|shop|summary) ----------
-function seedCatch(name, kg, value) {
-  const sp = SPECIES.find(s => s.name === name);
-  S.catchLog.push({ name, rarity: sp.rarity, kg, value, sp });
-  S.dex.add(name);
-  if (!S.bestToday || value > S.bestToday.value) S.bestToday = S.catchLog[S.catchLog.length - 1];
-}
-function applyScene(name) {
-  S.dayLeft = 96; S.coins = 246; S.streak = 3; S.bestStreak = 5; S.tutorialDone = true;
-  seedCatch('Dusk Perch', 1.2, 16);
-  seedCatch('Harbour Bream', 2.1, 31);
-  S.totalCaught = 2;
-  S.achievements.add('first'); S.achievements.add('streak5');
-  if (name === 'cast') {
-    S.mode = 'charging'; S.charge = 0.8; S.chargeDir = 1;
-    S.message = 'Release to cast — deep water hides rarer fish';
-  } else if (name === 'hook') {
-    seedCatch('Coral Trout', 2.8, 45);
-    S.totalCaught = 3;
-    S.weather = WEATHERS[3];
-    S.bobber = { x: 1010, y: 600 };
-    S.fish = { sp: SPECIES[7], kg: 3.9, value: 118, fight: 0.95, leap: 1.05, freezeLeap: true, phase: 'leap', phaseT: 99 };
-    S.mode = 'reeling'; S.tension = 0.62; S.reelProgress = 0.3;
-    S.message = 'Hooked a Starfall Eel! Epic catch incoming!';
-  } else if (name === 'log') {
-    seedCatch('Coral Trout', 2.8, 45);
-    seedCatch('Moonlit Koi', 3.4, 78);
-    seedCatch('Glass Eel', 1.5, 52);
-    seedCatch('Ember Minnow', 0.6, 8);
-    S.totalCaught = 6;
-    S.mode = 'log';
-    S.message = 'The basket so far — sell before last light';
-  } else if (name === 'shop') {
-    seedCatch('Coral Trout', 2.8, 45);
-    S.totalCaught = 3; S.lv.rod = 2; S.lv.lantern = 2;
-    S.mode = 'shop';
-    S.message = 'Spend the day\'s earnings at the pier shop';
-  } else if (name === 'summary') {
-    seedCatch('Moonlit Koi', 3.4, 78);
-    seedCatch('Koi King', 5.2, 164);
-    S.totalCaught = 11; S.soldToday = 7; S.earnedToday = 286; S.dayLeft = 0;
-    S.mode = 'summary'; S.summaryT = 1.6;
-    S.message = 'Last light — day 1 is done';
-  }
-}
-const scene = new URLSearchParams(location.search).get('scene');
-if (scene) applyScene(scene);
-
-// ---------- main loop ----------
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  update(dt);
-  draw();
-  requestAnimationFrame(frame);
-}
+const cv=document.getElementById('gl'),gl=cv.getContext('webgl',{antialias:true,preserveDrawingBuffer:true});
+function resize(){cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio;gl.viewport(0,0,cv.width,cv.height)}addEventListener('resize',resize);resize();
+const D=Math.PI/180;
+function ident(){return[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}
+function mul(a,b){const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o}
+function persp(f,asp,n,fa){const t=1/Math.tan(f/2);return[t/asp,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0]}
+function look(e,c,up){let z=norm(sub(e,c)),x=norm(cross(up,z)),y=cross(z,x);return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1]}
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],scl=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function norm(a){const l=Math.hypot(...a)||1;return scl(a,1/l)}
+function T(x,y,z){const m=ident();m[12]=x;m[13]=y;m[14]=z;return m}
+function Rx(a){const c=Math.cos(a),s=Math.sin(a);return[1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]}
+function Ry(a){const c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]}
+function Rz(a){const c=Math.cos(a),s=Math.sin(a);return[c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]}
+function S(x,y,z){return[x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1]}
+const M=(...ms)=>ms.reduce(mul,ident());
+function xform(m,p){return[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]]}
+const lerp=(a,b,t)=>a+(b-a)*t,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function prog(vs,fs){function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o}
+const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const inf=gl.getActiveUniform(p,i);u[inf.name]=gl.getUniformLocation(p,inf.name)}return{p,u}}
+const solid=prog(`precision mediump float;
+attribute vec3 pos;attribute vec3 nor;uniform mat4 mvp;uniform mat4 model;
+varying vec3 vN;varying vec3 vW;
+void main(){vec4 w=model*vec4(pos,1.0);vW=w.xyz;vN=normalize(mat3(model[0].xyz,model[1].xyz,model[2].xyz)*nor);gl_Position=mvp*vec4(pos,1.0);}`,`
+precision mediump float;varying vec3 vN;varying vec3 vW;
+uniform vec4 col;uniform vec3 sunDir;uniform vec3 fogCol;uniform vec3 camPos;uniform float night;
+void main(){vec3 N=normalize(vN);float dif=max(dot(N,sunDir),0.0);
+vec3 amb=mix(vec3(0.34,0.28,0.46),vec3(0.15,0.14,0.32),night);
+vec3 sun=mix(vec3(0.95,0.55,0.34),vec3(0.32,0.28,0.52),night);
+vec3 c=col.rgb*(amb+dif*sun)+col.rgb*col.a;
+vec3 V=normalize(camPos-vW);float fres=pow(1.0-max(dot(N,V),0.0),3.0);
+c+=vec3(1.0,0.62,0.34)*fres*0.16*(1.0-night*0.6);
+float d=distance(camPos,vW);float f=smoothstep(70.0,210.0,d);
+gl_FragColor=vec4(mix(c,fogCol,f),1.0);}`);
+const sky=prog(`precision mediump float;
+attribute vec3 pos;uniform mat4 mvp;varying vec3 vP;
+void main(){vP=pos;vec4 p=mvp*vec4(pos,1.0);gl_Position=p.xyww;}`,`
+precision mediump float;varying vec3 vP;uniform float night;uniform vec3 sunDir;uniform float time;
+float hash(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+void main(){vec3 d=normalize(vP);float h=clamp(d.y,-0.08,1.0);
+vec3 top=mix(vec3(0.23,0.16,0.52),vec3(0.03,0.03,0.16),night);
+vec3 mid=mix(vec3(0.72,0.32,0.52),vec3(0.16,0.10,0.34),night);
+vec3 hor=mix(vec3(0.98,0.52,0.26),vec3(0.42,0.22,0.38),night);
+vec3 c=mix(hor,mid,smoothstep(0.0,0.22,h));c=mix(c,top,smoothstep(0.18,0.65,h));
+float s=max(dot(d,sunDir),0.0);
+c+=vec3(1.0,0.48,0.18)*pow(s,110.0)*0.42*(1.0-night*0.75);
+c+=vec3(1.0,0.82,0.50)*smoothstep(0.9993,0.9997,s)*1.3*(1.0-night);
+vec3 md=normalize(vec3(0.55,0.62,-0.55));float m=max(dot(d,md),0.0);
+c+=vec3(0.92,0.95,1.0)*smoothstep(0.99955,0.99985,m)*(0.25+night*1.4);
+c+=vec3(0.55,0.62,0.9)*pow(m,60.0)*night*0.35;
+vec3 cell=floor(d*160.0);float st=step(0.997,hash(cell))*smoothstep(0.12,0.5,h);
+c+=vec3(st)*(0.10+night*0.75)*(0.7+0.3*sin(time*3.0+hash(cell.zyx)*40.0));
+gl_FragColor=vec4(c,1.0);}`);
+const water=prog(`precision mediump float;
+attribute vec3 pos;uniform mat4 mvp;uniform float time;varying vec3 vW;varying vec3 vN;
+float wave(vec2 p){return sin(p.x*0.32+time*1.5)*0.16+sin(p.y*0.43-time*1.15)*0.14+sin((p.x+p.y)*0.17+time*0.7)*0.20;}
+void main(){vec3 p=pos;p.y+=wave(p.xz);
+float e=1.4;float hx=wave(p.xz+vec2(e,0.0))-wave(p.xz-vec2(e,0.0));
+float hz=wave(p.xz+vec2(0.0,e))-wave(p.xz-vec2(0.0,e));
+vN=normalize(vec3(-hx/(2.0*e),1.0,-hz/(2.0*e)));vW=p;gl_Position=mvp*vec4(p,1.0);}`,`
+precision mediump float;varying vec3 vW;varying vec3 vN;
+uniform vec3 camPos;uniform vec3 sunDir;uniform float night;uniform float time;uniform vec3 fogCol;
+float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+void main(){vec3 V=normalize(camPos-vW);
+vec3 N=normalize(vN+vec3(sin(vW.x*2.6+time*2.2)*0.055,0.0,cos(vW.z*2.9-time*1.8)*0.055));
+float fres=pow(1.0-max(dot(N,V),0.0),2.4);
+vec3 deep=mix(vec3(0.035,0.20,0.34),vec3(0.015,0.06,0.20),night);
+vec3 skyc=mix(vec3(0.62,0.32,0.36),vec3(0.14,0.12,0.38),night);
+vec3 c=mix(deep,skyc,0.16+fres*0.58);
+vec3 R=reflect(-V,N);float spec=pow(max(dot(R,sunDir),0.0),300.0);
+float glit=step(0.965,hash(floor(vW.xz*3.0)+floor(time*3.0)));
+c+=vec3(1.0,0.55,0.24)*(spec*1.6+glit*spec*1.4)*(1.0-night*0.72);
+vec3 md=normalize(vec3(0.55,0.62,-0.55));
+c+=vec3(0.75,0.82,1.0)*pow(max(dot(R,md),0.0),180.0)*(0.3+night*1.6);
+float d=distance(camPos,vW);float f=smoothstep(80.0,220.0,d);
+gl_FragColor=vec4(mix(c,fogCol,f),1.0);}`);
+const pts=prog(`precision mediump float;
+attribute vec3 pos;attribute vec4 col;attribute float size;uniform mat4 mvp;varying vec4 vC;
+void main(){vC=col;vec4 p=mvp*vec4(pos,1.0);gl_Position=p;gl_PointSize=min(size*30.0/max(1.0,p.w),84.0);}`,`
+precision mediump float;varying vec4 vC;
+void main(){vec2 q=gl_PointCoord-0.5;float a=smoothstep(0.5,0.08,length(q))*vC.a;gl_FragColor=vec4(vC.rgb,a);}`);
+function geo(tris){const pos=[],nor=[];for(const t of tris){const n=norm(cross(sub(t[1],t[0]),sub(t[2],t[0])));for(const v of t){pos.push(...v);nor.push(...n)}}
+const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.STATIC_DRAW);
+const nb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(nor),gl.STATIC_DRAW);
+return{b,nb,n:pos.length/3}}
+function boxGeo(){const f=[[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[-1,0,0],[0,1,0]],[[1,0,0],[0,0,-1],[0,1,0]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[1,0,0],[0,0,-1]],[[0,-1,0],[1,0,0],[0,0,1]]];const tris=[];
+for(const[n,u,v]of f){const c=scl(n,.5),a=add(add(c,scl(u,-.5)),scl(v,-.5)),b=add(add(c,scl(u,.5)),scl(v,-.5)),d=add(add(c,scl(u,.5)),scl(v,.5)),e=add(add(c,scl(u,-.5)),scl(v,.5));tris.push([a,b,d],[a,d,e])}return geo(tris)}
+function cylGeo(seg=10,rTop=1){const tris=[];for(let i=0;i<seg;i++){const a=i/seg*6.283,b=(i+1)/seg*6.283;
+const p=(ang,y,r)=>[Math.cos(ang)*r,y,Math.sin(ang)*r];
+tris.push([p(a,-.5,1),p(b,-.5,1),p(b,.5,rTop)],[p(a,-.5,1),p(b,.5,rTop),p(a,.5,rTop)]);
+tris.push([[0,.5,0],p(a,.5,rTop),p(b,.5,rTop)],[[0,-.5,0],p(b,-.5,1),p(a,-.5,1)])}return geo(tris)}
+function sphGeo(w=12,h=9){const tris=[];const P=(i,j)=>{const th=i/w*6.283,ph=j/h*Math.PI;return[Math.sin(ph)*Math.cos(th)*.5,Math.cos(ph)*.5,Math.sin(ph)*Math.sin(th)*.5]};
+for(let i=0;i<w;i++)for(let j=0;j<h;j++)tris.push([P(i,j),P(i+1,j),P(i+1,j+1)],[P(i,j),P(i+1,j+1),P(i,j+1)]);return geo(tris)}
+function coneGeo(seg=9){return cylGeo(seg,0.001)}
+const BOX=boxGeo(),CYL=cylGeo(12),CYL6=cylGeo(6),SPH=sphGeo(),SPHLO=sphGeo(8,6),CONE=coneGeo(10),CONE7=coneGeo(7);
+const waterGeo=(()=>{const N=72,SZ=340,pos=[],idx=[];for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)pos.push((i/N-.5)*SZ,0,(j/N-.5)*SZ-40);
+for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i;idx.push(a,a+1,a+N+1,a+1,a+N+2,a+N+1)}
+const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.STATIC_DRAW);
+const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);return{b,ib,n:idx.length}})();
+const skyGeo=sphGeo(24,16);
+for(const pr of[solid,sky,water,pts]){pr.at={};for(const a of['pos','nor','col','size']){const l=gl.getAttribLocation(pr.p,a);if(l>=0)pr.at[a]=l}}
+const dynB=gl.createBuffer(),dynC=gl.createBuffer(),dynS=gl.createBuffer();
+const SPECIES=[
+{name:'Ember Minnow',icon:'🐟',col:[1,.55,.3],belly:[1,.85,.6],val:6,rar:0,w:.34},
+{name:'Dusk Perch',icon:'🐠',col:[.95,.45,.65],belly:[1,.8,.85],val:11,rar:0,w:.26},
+{name:'Tide Runner',icon:'🐟',col:[.25,.75,.9],belly:[.85,.97,1],val:17,rar:1,w:.16},
+{name:'Lantern Koi',icon:'🎏',col:[1,.72,.25],belly:[1,.95,.8],val:28,rar:1,w:.10},
+{name:'Glass Eel',icon:'🪱',col:[.65,.95,.9],belly:[.95,1,1],val:42,rar:2,w:.06},
+{name:'Starfall Eel',icon:'✨',col:[.55,.45,1],belly:[.9,.85,1],val:65,rar:2,w:.04},
+{name:'Koi King',icon:'👑',col:[1,.8,.15],belly:[1,.97,.85],val:110,rar:3,w:.025},
+{name:'Abyss Lanternfish',icon:'🏮',col:[.2,.3,.75],belly:[.5,.9,1],val:160,rar:3,w:.015}];
+const UPGRADES=[
+{id:'rod',name:'🎣 Rod',desc:'Cast farther, reel stronger',base:40},
+{id:'bait',name:'🪱 Bait',desc:'Rare fish bite more often',base:35},
+{id:'line',name:'🧵 Line',desc:'Harder to snap under tension',base:30},
+{id:'lamp',name:'🏮 Lamp',desc:'Night catches worth more',base:45},
+{id:'basket',name:'🧺 Basket',desc:'Hold more unsold fish',base:25}];
+const G={state:'aim',charge:0,chargeDir:1,coins:0,caught:0,unsold:0,day:180,dayTotal:180,night:0.25,
+levels:{rod:0,bait:0,line:0,lamp:0,basket:0},log:[],codex:{},streak:0,best:null,weather:'Golden Dusk',wMul:1,
+bobber:[0,-2,0],bobV:[0,0,0],waitT:0,biteT:0,fish:null,fishPos:[0,-2,0],tension:.4,surge:0,dist:0,panel:null,over:false,guide:0,time:0};
+const scene=new URLSearchParams(location.search).get('scene');
+let AC=null;function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();
+const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);let last=0;
+for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3}
+const src=AC.createBufferSource();src.buffer=buf;src.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=420;
+const g=AC.createGain();g.gain.value=.05;src.connect(f).connect(g).connect(AC.destination);src.start();
+const lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=.09;lg.gain.value=.025;lfo.connect(lg).connect(g.gain);lfo.start();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume()}
+function tone(fr,dur=.18,type='sine',vol=.12,slide=0){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=fr;
+if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,fr+slide),AC.currentTime+dur);
+g.gain.setValueAtTime(vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+dur);
+o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+dur)}
+const sfx={cast:()=>tone(700,.35,'sine',.07,-480),splash:()=>tone(220,.25,'triangle',.1,-120),bite:()=>{tone(1180,.12,'square',.06);setTimeout(()=>tone(1180,.12,'square',.06),140)},
+catch:rar=>{[523,659,784,1046].slice(0,2+rar).forEach((f,i)=>setTimeout(()=>tone(f,.35,'sine',.11),i*95))},
+coin:()=>{tone(1320,.1,'square',.05);setTimeout(()=>tone(1760,.22,'square',.05),80)},snap:()=>tone(160,.3,'sawtooth',.09,-90),
+bell:()=>{[392,523,659].forEach((f,i)=>setTimeout(()=>tone(f,1.1,'sine',.1),i*260))}};
+const $=id=>document.getElementById(id);
+function banner(t,sub=''){const b=$('banner');b.innerHTML=t+(sub?`<small>${sub}</small>`:'');b.style.opacity=1;clearTimeout(b._t);b._t=setTimeout(()=>b.style.opacity=0,2400)}
+function hint(t){$('hint').innerHTML=t}
+function syncHUD(){$('coins').textContent='🪙 '+G.coins;$('caught').textContent=G.caught;$('unsold').textContent=G.unsold;
+$('weather').textContent=(G.weather==='Meteor Shower'?'☄️ ':G.weather==='Sea Mist'?'🌫️ ':G.weather==='Golden Tide'?'🌊 ':'🌇 ')+G.weather;
+const m=Math.floor(Math.max(0,G.day)/60),s=Math.floor(Math.max(0,G.day)%60);$('clock').textContent=m+':'+String(s).padStart(2,'0');
+$('dayfill').style.width=(G.day/G.dayTotal*100)+'%'}
+function openPanel(kind){G.panel=kind;const p=$('panel');p.style.display='block';
+if(kind==='log'){const got=Object.keys(G.codex).length;
+p.innerHTML=`<h2>📖 Catch Log &amp; Codex</h2><div class="sub">${G.caught} caught today · codex ${got}/${SPECIES.length} species · streak 🔥${G.streak}${G.best?` · best: ${G.best.icon} ${G.best.name} ${G.best.kg}kg`:''}</div>
+<div class="grid">${SPECIES.map(sp=>{const c=G.codex[sp.name];return`<div class="card ${c?'':'locked'} ${sp.rar>=2?'rare':''}"><div class="fish">${c?sp.icon:'❔'}</div><div class="nm">${c?sp.name:'???'}</div><div class="meta">${c?`×${c.n} · best ${c.best}kg<br>${'★'.repeat(sp.rar+1)} · ${sp.val}🪙`:'not yet caught<br>'+'★'.repeat(sp.rar+1)}</div></div>`}).join('')}</div>
+<div class="foot"><span>Unsold catch: <b>${G.unsold}🪙</b></span><span><button onclick="sellAll()">Sell all</button> <button onclick="closePanel()">Close</button></span></div>`}
+else if(kind==='shop'){p.innerHTML=`<h2>🛒 Cove Shop</h2><div class="sub">Sell the day's catch, upgrade your gear. Balance 🪙 ${G.coins} · unsold ${G.unsold}🪙</div>
+${UPGRADES.map(u=>{const lv=G.levels[u.id],cost=lv>=5?null:Math.round(u.base*Math.pow(1.8,lv));
+return`<div class="row"><div class="grow">${u.name} <span class="dots">${'●'.repeat(lv)}${'○'.repeat(5-lv)}</span><div class="desc">${u.desc}</div></div>
+${cost===null?'<b>MAX</b>':`<button onclick="buy('${u.id}')" ${G.coins<cost?'disabled style="opacity:.45"':''}>Upgrade · ${cost}🪙</button>`}</div>`}).join('')}
+<div class="foot"><span>${G.weather==='Golden Tide'?'🌊 Golden Tide: prices ×2!':''}</span><span><button onclick="sellAll()">Sell catch (${G.unsold}🪙)</button> <button onclick="closePanel()">Close</button></span></div>`}
+else if(kind==='summary'){const score=G.coins+G.unsold;const grade=score>=500?'S':score>=320?'A':score>=180?'B':'C';
+p.innerHTML=`<div id="summary"><h2>🌙 Day's End at Ember Cove</h2><div class="grade">${grade}</div>
+<div class="sub" style="font-size:19px">🎣 ${G.caught} fish · 🪙 ${score} total value${G.best?`<br>Best catch: ${G.best.icon} ${G.best.name} — ${G.best.kg}kg`:''}</div>
+<button onclick="newDay()">Fish another day</button></div>`}}
+window.closePanel=()=>{G.panel=null;$('panel').style.display='none'};
+window.sellAll=()=>{if(G.unsold>0){G.coins+=G.unsold;G.unsold=0;sfx.coin();syncHUD();if(G.panel)openPanel(G.panel)}};
+window.buy=id=>{const u=UPGRADES.find(x=>x.id===id),lv=G.levels[id];if(lv>=5)return;const cost=Math.round(u.base*Math.pow(1.8,lv));
+if(G.coins>=cost){G.coins-=cost;G.levels[id]++;sfx.coin();syncHUD();openPanel('shop')}};
+window.newDay=()=>{G.day=G.dayTotal;G.over=false;G.state='aim';closePanel();hint('Hold <b>SPACE</b> to charge · release to cast');syncHUD()};
+$('blog').onclick=()=>{audio();openPanel('log')};$('bshop').onclick=()=>{audio();openPanel('shop')};
+const parts=[];
+function burst(p,n,col,spd=3,life=0.9,size=10,grav=-6){for(let i=0;i<n;i++){const a=Math.random()*6.283,e=Math.random()*1.1;
+parts.push({p:[...p],v:[Math.cos(a)*Math.cos(e)*spd,Math.sin(e)*spd+1.6,Math.sin(a)*Math.cos(e)*spd],life:life*(0.6+Math.random()*0.7),t:0,col,size:size*(0.6+Math.random()*0.8),grav})}}
+const ripples=[];
+function ripple(p,big=1){ripples.push({p:[p[0],0.06,p[2]],t:0,big})}
+let holding=false;
+function press(){audio();if(G.panel||G.over)return;
+if(G.state==='aim'){G.state='charge';G.charge=0;G.chargeDir=1;hint('Release to cast — farther = rarer fish!')}
+else if(G.state==='bite'){strike()}
+else if(G.state==='reel'){holding=true}}
+function release(){holding=false;if(G.state==='charge')cast()}
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();press()}
+if(e.code==='KeyL')openPanel('log');if(e.code==='KeyB')openPanel('shop');if(e.code==='Escape')closePanel()});
+addEventListener('keyup',e=>{if(e.code==='Space')release()});
+cv.addEventListener('mousedown',press);addEventListener('mouseup',release);
+function castTarget(){const d=9+G.charge*(15+G.levels.rod*2.2);return[2.6+Math.sin(G.time*0.4)*0.8,0,-3.4-d]}
+function cast(){G.state='fly';const tgt=castTarget();G.bobber=rodTipWorld();
+const T=1.05;G.bobV=[(tgt[0]-G.bobber[0])/T,(0-G.bobber[1])/T+0.5*9.8*T,(tgt[2]-G.bobber[2])/T];sfx.cast();
+hint('Wait for the bite… watch the bobber');G.guide=Math.max(G.guide,1)}
+function pickSpecies(){const deep=clamp((-G.bobber[2]-14)/22,0,1);let pool=SPECIES.map(sp=>{
+let w=sp.w*(1+deep*sp.rar*1.5)*(1+G.levels.bait*0.35*sp.rar);
+if(G.weather==='Meteor Shower'&&sp.rar>=2)w*=3.2;if(G.weather==='Sea Mist'&&sp.rar===1)w*=1.8;return[sp,w]});
+let tot=pool.reduce((s,x)=>s+x[1],0),r=Math.random()*tot;
+for(const[sp,w]of pool){if((r-=w)<=0)return sp}return SPECIES[0]}
+function strike(){G.state='reel';G.fish=pickSpecies();G.dist=Math.hypot(G.bobber[0]-1.2,G.bobber[2]+2.6);
+G.fishPos=[...G.bobber];G.tension=0.42;G.surge=0;$('tension').style.display='block';
+hint('Hold <b>SPACE</b> to reel · release when tension spikes!');burst(G.bobber,26,[.85,.95,1],3.4,.8,11);sfx.splash()}
+function endReel(ok){$('tension').style.display='none';G.state='aim';holding=false;
+if(ok){const sp=G.fish,kg=+(0.3+Math.random()*(0.8+sp.rar*1.5)).toFixed(1);
+let val=Math.round(sp.val*(0.7+kg*0.45)*G.wMul*(1+G.night*G.levels.lamp*0.12));
+const cap=6+G.levels.basket*4;
+if(G.log.filter(x=>!x.sold).length>=cap){banner('🧺 Basket full!','sell at the shop')}
+else{G.unsold+=val;G.log.push({sp,kg,val,sold:false})}
+G.caught++;G.streak++;const c=G.codex[sp.name]||(G.codex[sp.name]={n:0,best:0});c.n++;c.best=Math.max(c.best,kg);
+if(!G.best||val>G.best.val)G.best={...sp,kg,val};
+banner(`${sp.icon} ${sp.name}!`,`${kg} kg · ${val}🪙${G.streak>=3?' · 🔥 streak ×'+G.streak:''}`);
+burst([1.2,2.6,-2.6],34+sp.rar*16,sp.rar>=2?[1,.85,.35]:[.8,.95,1],3.6,1.1,12);sfx.catch(sp.rar)}
+else{G.streak=0}
+G.fish=null;hint('Hold <b>SPACE</b> to charge · release to cast');syncHUD()}
+function update(dt){G.time+=dt;
+if(!scene&&!G.over&&!G.panel){G.day-=dt;G.night=clamp(0.18+(1-G.day/G.dayTotal)*0.82,0,1);
+if(G.day<=0){G.day=0;G.over=true;sfx.bell();openPanel('summary')}
+if(Math.random()<dt/55){const ws=['Golden Dusk','Meteor Shower','Sea Mist','Golden Tide'];
+G.weather=ws[Math.floor(Math.random()*ws.length)];G.wMul=G.weather==='Golden Tide'?2:G.weather==='Sea Mist'?1.3:1;
+banner(G.weather,G.weather==='Golden Tide'?'catch worth ×2':G.weather==='Meteor Shower'?'rare fish stir below':G.weather==='Sea Mist'?'prices +30%':'the cove glows');syncHUD()}}
+if(G.state==='charge'&&!scene){G.charge+=G.chargeDir*dt*0.85;if(G.charge>1){G.charge=1;G.chargeDir=-1}if(G.charge<0){G.charge=0;G.chargeDir=1}}
+else if(G.state==='fly'){G.bobV[1]-=9.8*dt;G.bobber=add(G.bobber,scl(G.bobV,dt));
+if(G.bobber[1]<=0.05){G.bobber[1]=0.05;G.state='wait';G.waitT=1.2+Math.random()*3.2;ripple(G.bobber,1.4);burst(G.bobber,18,[.85,.95,1],2.2,.7,9);sfx.splash()}}
+else if(G.state==='wait'){G.bobber[1]=0.05+Math.sin(G.time*2.4)*0.07;if(Math.random()<dt*0.7)ripple(G.bobber,0.7);
+G.waitT-=dt;if(G.waitT<=0){G.state='bite';G.biteT=0.85;hint('❗ <b>STRIKE!</b> Press SPACE now!');sfx.bite();ripple(G.bobber,2);burst(G.bobber,22,[1,1,1],2.8,.7,10)}}
+else if(G.state==='bite'){G.bobber[1]=-0.16+Math.sin(G.time*26)*0.05;G.biteT-=dt;
+if(G.biteT<=0){banner('It slipped away…','strike faster next time');G.state='aim';G.streak=0;hint('Hold <b>SPACE</b> to charge · release to cast')}}
+else if(G.state==='reel'&&!scene){const sp=G.fish;G.surge-=dt;if(G.surge<-1.6-Math.random()*1.6)G.surge=0.7+Math.random()*0.6;
+const surging=G.surge>0;
+if(holding){G.dist-=(2.6+G.levels.rod*0.35)*dt;G.tension+=dt*(surging?0.85:0.34)*(1+sp.rar*0.16)}
+else{G.dist+=dt*(surging?1.5:0.35);G.tension-=dt*0.55}
+G.tension=clamp(G.tension,0,1.15);
+const dir=norm([G.bobber[0]-1.2,0,G.bobber[2]+2.6]);
+G.fishPos=[1.2+dir[0]*G.dist,0,-2.6+dir[2]*G.dist];
+const leap=Math.max(0,Math.sin(G.time*2.1))*(surging?1.5:0.55);
+G.fishPos[1]=-0.25+leap*leap*1.15;
+if(Math.random()<dt*22)burst(G.fishPos,3,[.85,.95,1],2,.6,9);
+if(Math.random()<dt*3)ripple(G.fishPos,1);
+$('tfill').style.width=(G.tension*100)+'%';
+$('tlbl').textContent=surging?'⚠️ IT SURGES — EASE OFF!':'REEL — KEEP TENSION IN THE GREEN';
+$('tlbl').style.color=G.tension>0.82?'#ff8a7a':'#fff7e8';
+if(G.tension>=1+G.levels.line*0.07){banner('💥 Line snapped!','upgrade your line at the shop');sfx.snap();endReel(false)}
+else if(G.dist<=2.4){endReel(true)}
+else if(G.dist>34){banner('It escaped to the deep…','');endReel(false)}}
+for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t+=dt;if(p.t>p.life){parts.splice(i,1);continue}
+p.v[1]+=p.grav*dt;p.p=add(p.p,scl(p.v,dt));if(p.p[1]<0)p.p[1]=0}
+for(let i=ripples.length-1;i>=0;i--){ripples[i].t+=dt;if(ripples[i].t>1.6)ripples.splice(i,1)}
+if(G.weather==='Meteor Shower'&&Math.random()<dt*2.2)
+parts.push({p:[-40+Math.random()*80,26+Math.random()*14,-70-Math.random()*40],v:[16,-11,0],life:1.5,t:0,col:[1,.9,.75],size:13,grav:0});
+syncHUD()}
+function preset(){if(!scene)return;
+G.coins=145;G.caught=7;G.unsold=96;G.streak=4;G.night=0.32;G.day=118;
+[['Ember Minnow',3,.8],['Dusk Perch',2,1.2],['Tide Runner',1,1.9],['Lantern Koi',1,2.4],['Starfall Eel',1,3.1],['Glass Eel',1,1.4]]
+.forEach(([n,c,b])=>G.codex[n]={n:c,best:b});
+G.best={...SPECIES[5],kg:3.1,val:148};
+if(scene==='cast'){G.state='charge';G.charge=0.82;hint('Release to cast — farther = rarer fish!')}
+if(scene==='hook'){G.state='reel';G.fish=SPECIES[5];G.bobber=[4.6,0,-17];G.dist=13.5;G.tension=0.62;G.surge=0.5;
+G.fishPos=[3.8,1.7,-12.8];G.weather='Meteor Shower';$('tension').style.display='block';$('tfill').style.width='62%';
+hint('Hold <b>SPACE</b> to reel · release when tension spikes!')}
+if(scene==='log')openPanel('log');
+if(scene==='shop'){G.levels={rod:2,bait:1,line:2,lamp:1,basket:1};G.weather='Golden Tide';openPanel('shop')}
+syncHUD()}
+let VP=ident(),camPos=[0,4,10],sunDir=norm([-0.45,0.30,-1]);
+function drawGeo(g,model,col,em=0){gl.useProgram(solid.p);
+gl.uniformMatrix4fv(solid.u.mvp,false,mul(VP,model));gl.uniformMatrix4fv(solid.u.model,false,model);
+gl.uniform4f(solid.u.col,col[0],col[1],col[2],em);
+gl.uniform3fv(solid.u.sunDir,sunDir);gl.uniform3fv(solid.u.camPos,camPos);gl.uniform1f(solid.u.night,G.night);
+const fog=[lerp(.78,.26,G.night),lerp(.40,.18,G.night),lerp(.42,.38,G.night)];
+gl.uniform3fv(solid.u.fogCol,fog);
+const pa=solid.at.pos,na=solid.at.nor;
+gl.bindBuffer(gl.ARRAY_BUFFER,g.b);gl.enableVertexAttribArray(pa);gl.vertexAttribPointer(pa,3,gl.FLOAT,false,0,0);
+gl.bindBuffer(gl.ARRAY_BUFFER,g.nb);gl.enableVertexAttribArray(na);gl.vertexAttribPointer(na,3,gl.FLOAT,false,0,0);
+gl.drawArrays(gl.TRIANGLES,0,g.n);gl.disableVertexAttribArray(pa);gl.disableVertexAttribArray(na)}
+function bindDyn(list){const pos=[],col=[],size=[];
+for(const p of list){pos.push(...p.p);col.push(p.col[0],p.col[1],p.col[2],p.a!==undefined?p.a:1);size.push(p.size)}
+const pa=pts.at.pos,ca=pts.at.col,sa=pts.at.size;
+gl.bindBuffer(gl.ARRAY_BUFFER,dynB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(pa);gl.vertexAttribPointer(pa,3,gl.FLOAT,false,0,0);
+gl.bindBuffer(gl.ARRAY_BUFFER,dynC);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(col),gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(ca);gl.vertexAttribPointer(ca,4,gl.FLOAT,false,0,0);
+gl.bindBuffer(gl.ARRAY_BUFFER,dynS);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(size),gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(sa);gl.vertexAttribPointer(sa,1,gl.FLOAT,false,0,0);
+return[pa,ca,sa]}
+function drawPoints(list){if(!list.length)return;gl.useProgram(pts.p);
+gl.uniformMatrix4fv(pts.u.mvp,false,VP);const at=bindDyn(list);
+gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+gl.drawArrays(gl.POINTS,0,list.length);gl.depthMask(true);gl.disable(gl.BLEND);
+at.forEach(a=>gl.disableVertexAttribArray(a))}
+function drawLine(points,col,width=1){gl.useProgram(pts.p);gl.uniformMatrix4fv(pts.u.mvp,false,VP);
+const at=bindDyn(points.map(p=>({p,col,size:3.4*width,a:.95})));
+gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+gl.drawArrays(gl.LINE_STRIP,0,points.length);gl.drawArrays(gl.POINTS,0,points.length);gl.disable(gl.BLEND);
+at.forEach(a=>gl.disableVertexAttribArray(a))}
+const WOOD=[.42,.27,.16],WOOD2=[.52,.35,.20],DARK=[.30,.19,.12];
+function drawDock(t){for(let i=0;i<16;i++){const z=4.5-i*0.78;
+drawGeo(BOX,M(T(0,0.55,z),S(3.6,0.16,0.68)),i%2?WOOD:WOOD2)}
+for(const x of[-1.65,1.65])for(let i=0;i<6;i++){const z=4-i*2.4;
+drawGeo(CYL,M(T(x,-0.2,z),S(0.34,2.4,0.34)),DARK)}
+for(const x of[-1.65,1.65])drawGeo(BOX,M(T(x,0.72,-1.5),S(0.18,0.14,13.5)),WOOD2);
+for(const[x,z]of[[-1.65,2.6],[1.65,-1.2],[-1.65,-5.2],[1.65,-7.6]]){
+drawGeo(CYL,M(T(x,1.75,z),S(0.13,2.3,0.13)),DARK);
+drawGeo(BOX,M(T(x,2.98,z),S(0.4,0.08,0.4)),DARK);
+const fl=0.85+Math.sin(t*9+x*7)*0.15;
+drawGeo(SPH,M(T(x,2.68,z),S(0.42,0.52,0.42)),[1,.72,.32],1.5*fl)}
+drawGeo(BOX,M(T(-1.25,0.88,2.6),Ry(.4),S(.66,.55,.66)),WOOD2);
+drawGeo(BOX,M(T(-1.18,1.38,2.55),Ry(-.2),S(.5,.44,.5)),WOOD);
+drawGeo(CYL,M(T(1.35,0.95,2.9),S(.5,.78,.5)),[.45,.3,.18]);
+drawGeo(CYL,M(T(-1.25,0.9,-2.2),S(.7,.6,.7)),[.62,.45,.24])}
+function fisherBase(){const lean=G.state==='charge'?-G.charge*0.35:G.state==='reel'?0.22:Math.sin(G.time*1.4)*0.03;
+return M(T(0.55,0.63,-2.4),Ry(-0.12),Rx(lean))}
+function drawFisher(t){const base=fisherBase();
+const skin=[.90,.62,.44],coat=[.02,.30,.44],pants=[.20,.18,.34],hat=[.92,.66,.26];
+drawGeo(CYL,M(base,T(-0.17,0.45,0),S(.30,.95,.30)),pants);
+drawGeo(CYL,M(base,T(0.17,0.45,0.05),S(.30,.95,.30)),pants);
+drawGeo(BOX,M(base,T(-0.17,0.03,-0.08),S(.3,.12,.55)),DARK);
+drawGeo(BOX,M(base,T(0.17,0.03,-0.03),S(.3,.12,.55)),DARK);
+drawGeo(CYL,M(base,T(0,1.35,0),S(.78,1.05,.55)),coat);
+drawGeo(BOX,M(base,T(0,1.02,0),S(.8,.16,.58)),[.55,.36,.18]);
+drawGeo(SPH,M(base,T(0,2.12,0),S(.52,.58,.52)),skin);
+drawGeo(CYL,M(base,T(0,2.34,0),S(.66,.08,.66)),hat);
+drawGeo(SPH,M(base,T(0,2.42,0),S(.55,.42,.55)),hat);
+drawGeo(BOX,M(base,T(0,1.86,0.26),S(.46,.18,.12)),[.85,.42,.20]);
+const grip=G.state==='charge'?-0.5-G.charge*0.5:-0.85;
+drawGeo(CYL,M(base,T(0.42,1.62,-0.28),Rx(grip),T(0,-0.34,0),S(.20,.78,.20)),coat);
+drawGeo(CYL,M(base,T(-0.40,1.58,-0.18),Rx(grip+0.25),T(0,-0.32,0),S(.20,.72,.20)),coat);
+drawGeo(SPH,M(base,T(0.46,1.95,-0.72),S(.2,.2,.2)),skin);
+const bend=G.state==='charge'?G.charge*0.45:G.state==='reel'?0.3+G.tension*0.35:0.08;
+const rodBase=xform(base,[0.46,1.9,-0.7]);
+for(let i=0;i<7;i++){const f=i/7,f2=(i+1)/7;
+const p1=[rodBase[0]+f*1.0,rodBase[1]+Math.sin(f*1.25)*2.0-bend*f*f*1.5,rodBase[2]-f*2.6];
+const p2=[rodBase[0]+f2*1.0,rodBase[1]+Math.sin(f2*1.25)*2.0-bend*f2*f2*1.5,rodBase[2]-f2*2.6];
+const mid=scl(add(p1,p2),.5),dir=sub(p2,p1),len=Math.hypot(...dir);
+const yaw=Math.atan2(dir[0],dir[2]),pitch=Math.atan2(dir[1],Math.hypot(dir[0],dir[2]));
+drawGeo(CYL,M(T(...mid),Ry(yaw),Rx(Math.PI/2-pitch),S(.055-f*.03,len,.055-f*.03)),[.25,.16,.12])}}
+function rodTipWorld(){const rb=xform(fisherBase(),[0.46,1.9,-0.7]);
+const bend=G.state==='charge'?G.charge*0.45:G.state==='reel'?0.3+G.tension*0.35:0.08;
+return[rb[0]+1.0,rb[1]+Math.sin(1.25)*2.0-bend*1.5,rb[2]-2.6]}
+function drawFish(p,sp,t,scale=1,yaw=0.6){const wag=Math.sin(t*11)*0.35;
+const base=M(T(...p),Ry(yaw),Rz(Math.sin(t*7)*0.12));
+const em=sp.rar>=2?0.55:0.08;
+drawGeo(SPH,M(base,S(0.62*scale,0.78*scale,1.9*scale)),sp.col,em);
+drawGeo(SPH,M(base,T(0,-0.16*scale,0.1*scale),S(0.5*scale,0.55*scale,1.6*scale)),sp.belly,em*0.7);
+drawGeo(CONE,M(base,T(0,0,1.15*scale),Ry(wag),Rx(-Math.PI/2),S(0.75*scale,0.85*scale,0.12*scale)),sp.col,em);
+drawGeo(CONE,M(base,T(0,0.48*scale,0.1*scale),S(0.1*scale,0.55*scale,0.7*scale)),sp.col,em);
+for(const s of[-1,1])drawGeo(CONE,M(base,T(s*0.36*scale,-0.1*scale,-0.35*scale),Rz(s*1.9),S(0.5*scale,0.6*scale,0.08*scale)),sp.belly,em);
+for(const s of[-1,1])drawGeo(SPH,M(base,T(s*0.24*scale,0.14*scale,-0.78*scale),S(.13*scale,.13*scale,.13*scale)),[.05,.05,.1],0.4);
+if(sp.name==='Koi King')drawGeo(CONE,M(base,T(0,0.62*scale,-0.55*scale),S(.4*scale,.45*scale,.4*scale)),[1,.85,.2],1.2);
+if(sp.name==='Abyss Lanternfish'){drawGeo(CYL,M(base,T(0,0.55*scale,-0.8*scale),Rx(.7),S(.05*scale,.6*scale,.05*scale)),sp.col,0.3);
+drawGeo(SPH,M(base,T(0,0.78*scale,-1.05*scale),S(.3*scale,.3*scale,.3*scale)),[1,.9,.5],2.2)}
+if(sp.rar>=2&&Math.random()<0.5)parts.push({p:add(p,[(Math.random()-.5)*1.4,(Math.random()-.5)*1.2,(Math.random()-.5)*1.4]),
+v:[0,0.7,0],life:.7,t:0,col:[1,.88,.45],size:9,grav:0})}
+function drawScenery(t){
+const mCols=[[.24,.19,.44],[.28,.21,.48],[.21,.18,.40]];
+[[-78,-125,52,30],[-28,-150,64,34],[82,-130,56,32],[-135,-100,58,27],[138,-95,62,29]].forEach((m,i)=>{
+drawGeo(CONE7,M(T(m[0],m[3]/2-2,m[1]),Ry(i*1.3),S(m[2],m[3],m[2]*0.7)),mCols[i%3]);
+drawGeo(CONE7,M(T(m[0],m[3]-2-m[3]*0.09,m[1]),Ry(i*1.3),S(m[2]*0.19,m[3]*0.19,m[2]*0.13)),[.78,.74,.88])});
+drawGeo(SPHLO,M(T(34,-1.6,-58),S(20,6,14)),[.30,.34,.30]);
+drawGeo(CONE7,M(T(30,1.5,-56),S(7,7,7)),[.36,.36,.40]);
+for(let i=0;i<4;i++)drawGeo(CYL,M(T(36,2.2+i*2.6,-60),S(3.4-i*0.35,2.6,3.4-i*0.35)),i%2?[.92,.90,.88]:[.85,.30,.28]);
+drawGeo(CYL,M(T(36,12.9,-60),S(2.5,1.7,2.5)),[.25,.22,.35]);
+drawGeo(SPH,M(T(36,12.9,-60),S(1.5,1.3,1.5)),[1,.9,.55],2.4);
+drawGeo(CONE,M(T(36,14.15,-60),S(3.0,2.0,3.0)),[.30,.16,.22]);
+const ba=t*0.45,beam=[];
+for(let i=1;i<20;i++){const d=i*2.2;beam.push({p:[36+Math.cos(ba)*d,12.9-d*0.055,-60+Math.sin(ba)*d],
+col:[1,.92,.6],size:9,a:0.05*(0.4+G.night)})}
+drawPoints(beam);
+const bob=Math.sin(t*1.1)*0.14,rock=Math.sin(t*0.9)*0.045;
+const boat=M(T(-13,0.15+bob,-24),Ry(0.7),Rz(rock));
+drawGeo(BOX,M(boat,T(0,0.35,0),S(1.9,0.8,5.2)),[.55,.30,.20]);
+drawGeo(CONE,M(boat,T(0,0.35,-3.3),Rx(-Math.PI/2),S(1.9,1.6,0.8)),[.55,.30,.20]);
+drawGeo(BOX,M(boat,T(0,0.82,0.4),S(1.6,0.14,3.6)),WOOD2);
+drawGeo(CYL,M(boat,T(0,2.4,-0.4),S(.12,3.6,.12)),DARK);
+drawGeo(BOX,M(boat,T(0.55,2.5,-0.35),Ry(.25),S(1.15,2.5,0.06)),[.96,.90,.80]);
+drawGeo(SPH,M(boat,T(0,1.35,1.7),S(.4,.5,.4)),[1,.72,.32],1.6);
+[[-7,-13,2.2],[9,-19,3],[-16,-34,4],[15,-38,3.4],[-4.5,-8,1.2]].forEach((r,i)=>
+drawGeo(SPHLO,M(T(r[0],-r[2]*0.35,r[1]),Ry(i*2.1),S(r[2]*1.6,r[2],r[2]*1.2)),[.34,.33,.42]));
+const reedCol=[.16,.38,.26];
+for(let i=0;i<40;i++){const side=i%2?1:-1;const x=side*(3.0+((i*37)%40)/10),z=-0.5-((i*53)%70)/5;
+const sway=Math.sin(t*1.6+i)*0.07;
+drawGeo(CYL6,M(T(x,0.45,z),Rz(sway),S(.045,1.3+((i*29)%10)/9,.045)),reedCol);
+if(i%3===0)drawGeo(CYL6,M(T(x+sway*1.1,1.25+((i*29)%10)/9,z),S(.11,.45,.11)),[.42,.28,.16])}
+const birds=[];
+for(let i=0;i<7;i++){const bx=-30+((t*1.7+i*13)%75),by=17+Math.sin(t+i*2)*1.6+i*0.8,bz=-62-i*4;
+const flap=Math.sin(t*9+i*2.4)*0.4;
+birds.push({p:[bx,by,bz],col:[.12,.10,.22],size:15,a:.9},
+{p:[bx-0.7,by+flap,bz],col:[.12,.10,.22],size:13,a:.9},{p:[bx+0.7,by+flap,bz],col:[.12,.10,.22],size:13,a:.9})}
+drawPoints(birds);
+if(G.night>0.35){const ff=[];for(let i=0;i<26;i++){const x=Math.sin(i*12.9+t*0.35)*9,z=-2-((i*37)%60)/5,y=1+Math.abs(Math.sin(t*0.9+i*2.7))*2.2;
+ff.push({p:[x,y,z],col:[1,.9,.5],size:6,a:(G.night-0.3)*(0.5+0.5*Math.sin(t*3+i*4))})}drawPoints(ff)}}
+function render(){const t=G.time;
+sunDir=norm([-0.62,lerp(0.30,0.02,G.night),-1]);
+let camT=[3.4,4.6,9.5],lookT=[0.2,1.5,-14];
+if(G.state==='charge'){camT=[5.4,4.6,10.5];lookT=[0.2,1.6,-15]}
+if(G.state==='reel'||G.state==='bite'){camT=[5.2,4.2,6.4];lookT=[G.fishPos[0]*0.5,1.0,G.fishPos[2]*0.75]}
+if(scene==='cast'){camT=[5.4,4.6,10.5];lookT=[0.2,1.6,-15]}
+if(scene==='hook'){camT=[7.4,4.8,5.6];lookT=[2.4,1.1,-13]}
+camPos=[lerp(camPos[0],camT[0],0.06),lerp(camPos[1],camT[1],0.06),lerp(camPos[2],camT[2],0.06)];
+const shake=G.state==='charge'&&G.charge>0.92?0.03:0;
+const eye=add(camPos,[Math.sin(t*47)*shake,Math.cos(t*53)*shake,0]);
+VP=mul(persp(58*D,cv.width/cv.height,0.1,420),look(eye,lookT,[0,1,0]));
+gl.enable(gl.DEPTH_TEST);gl.clearColor(.2,.12,.35,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+gl.depthMask(false);gl.depthFunc(gl.LEQUAL);gl.useProgram(sky.p);
+const skyVP=mul(persp(58*D,cv.width/cv.height,0.1,420),look([0,0,0],sub(lookT,eye),[0,1,0]));
+gl.uniformMatrix4fv(sky.u.mvp,false,mul(skyVP,S(300,300,300)));
+gl.uniform1f(sky.u.night,G.night);gl.uniform3fv(sky.u.sunDir,sunDir);gl.uniform1f(sky.u.time,t);
+{const pa=sky.at.pos;gl.bindBuffer(gl.ARRAY_BUFFER,skyGeo.b);
+gl.enableVertexAttribArray(pa);gl.vertexAttribPointer(pa,3,gl.FLOAT,false,0,0);
+gl.drawArrays(gl.TRIANGLES,0,skyGeo.n);gl.disableVertexAttribArray(pa)}
+gl.depthMask(true);gl.depthFunc(gl.LESS);
+gl.useProgram(water.p);gl.uniformMatrix4fv(water.u.mvp,false,VP);
+gl.uniform1f(water.u.time,t);gl.uniform3fv(water.u.camPos,camPos);gl.uniform3fv(water.u.sunDir,sunDir);
+gl.uniform1f(water.u.night,G.night);
+gl.uniform3fv(water.u.fogCol,[lerp(.78,.26,G.night),lerp(.40,.18,G.night),lerp(.42,.38,G.night)]);
+{const pa=water.at.pos;gl.bindBuffer(gl.ARRAY_BUFFER,waterGeo.b);
+gl.enableVertexAttribArray(pa);gl.vertexAttribPointer(pa,3,gl.FLOAT,false,0,0);
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,waterGeo.ib);
+gl.drawElements(gl.TRIANGLES,waterGeo.n,gl.UNSIGNED_SHORT,0);gl.disableVertexAttribArray(pa)}
+drawScenery(t);drawDock(t);drawFisher(t);
+const glows=[];
+for(const[x,z]of[[-1.65,2.6],[1.65,-1.2],[-1.65,-5.2],[1.65,-7.6]])
+glows.push({p:[x,2.68,z],col:[1,.70,.30],size:30,a:0.13+G.night*0.16});
+glows.push({p:[-11.9,1.6,-22.6],col:[1,.70,.30],size:44,a:0.2+G.night*0.2});
+drawPoints(glows);
+const rp=[];
+for(const r of ripples){const rad=0.4+r.t*2.6*r.big,a=(1-r.t/1.6)*0.75;
+for(let i=0;i<26;i++){const ang=i/26*6.283;rp.push({p:[r.p[0]+Math.cos(ang)*rad,0.10,r.p[2]+Math.sin(ang)*rad*0.92],
+col:[.9,.97,1],size:6.5,a})}}
+drawPoints(rp);
+const tip=rodTipWorld();
+if(G.state==='charge'||G.state==='aim'){const tgt=castTarget();const arc=[];
+for(let i=0;i<=26;i++){const f=i/26;arc.push([lerp(tip[0],tgt[0],f),
+lerp(tip[1],0,f)+Math.sin(f*Math.PI)*(2.2+G.charge*2.6),lerp(tip[2],tgt[2],f)])}
+drawLine(arc,G.charge>0.92?[1,.85,.3]:[1,1,1],1.6);
+const ring=[];const rr=1.15+Math.sin(t*5)*0.14;
+for(let i=0;i<34;i++){const a=i/34*6.283;ring.push({p:[tgt[0]+Math.cos(a)*rr,0.12,tgt[2]+Math.sin(a)*rr],
+col:[1,.82,.35],size:15,a:.95})}
+drawPoints(ring);
+if(-tgt[2]>21){const sh=[];for(let i=0;i<12;i++)sh.push({p:[tgt[0]+Math.sin(t*2+i)*1.6,-0.05,tgt[2]+Math.cos(t*1.7+i*2)*1.2],
+col:[.15,.25,.4],size:15,a:.55});drawPoints(sh)}}
+if(['fly','wait','bite'].includes(G.state)){
+drawGeo(SPH,M(T(...G.bobber),S(.34,.34,.34)),[.95,.28,.22],0.25);
+drawGeo(SPH,M(T(G.bobber[0],G.bobber[1]+0.12,G.bobber[2]),S(.30,.22,.30)),[1,1,1],0.2);
+const line=[];for(let i=0;i<=20;i++){const f=i/20;
+line.push([lerp(tip[0],G.bobber[0],f),lerp(tip[1],G.bobber[1],f)-Math.sin(f*Math.PI)*0.55,lerp(tip[2],G.bobber[2],f)])}
+drawLine(line,[1,1,1],0.8);
+if(G.state==='bite'){const ex=[];for(let i=0;i<9;i++)ex.push({p:[G.bobber[0],1.15+i*0.17,G.bobber[2]],col:[1,.85,.2],size:11,a:1});
+ex.push({p:[G.bobber[0],0.85,G.bobber[2]],col:[1,.85,.2],size:11,a:1});drawPoints(ex)}}
+if(G.state==='reel'&&G.fish){const sp=G.fish;
+const yaw=Math.atan2(1.2-G.fishPos[0],-2.6-G.fishPos[2])+Math.PI;
+drawFish(G.fishPos,sp,t,1.25+sp.rar*0.3,yaw+1.15);
+const line=[];const jit=G.tension>0.75?0.06:0.012;
+for(let i=0;i<=22;i++){const f=i/22;
+line.push([lerp(tip[0],G.fishPos[0],f)+Math.sin(t*40+i)*jit*f,
+lerp(tip[1],G.fishPos[1]+0.25,f)-Math.sin(f*Math.PI)*(0.5-G.tension*0.42),
+lerp(tip[2],G.fishPos[2],f)])}
+drawLine(line,G.tension>0.75?[1,.32,.22]:[1,1,1],G.tension>0.75?1.5:0.9)}
+drawPoints(parts.map(p=>({p:p.p,col:p.col,size:p.size,a:1-p.t/p.life})))}
+preset();syncHUD();
+if(scene){G.time=scene==='hook'?4.35:2.2;for(let i=0;i<40;i++)update(0.016);
+if(scene==='hook'){G.fishPos=[3.8,1.8,-12.8];burst(G.fishPos,46,[.88,.96,1],3.6,1.0,13);
+for(let i=0;i<14;i++)update(0.03);G.fishPos=[3.8,1.7,-12.8];G.tension=0.62;$('tfill').style.width='62%'}
+camPos=scene==='hook'?[7.4,4.8,5.6]:scene==='cast'?[5.4,4.6,10.5]:[3.4,4.6,9.5];
+render();window.__ready=true}
+let last=performance.now();
+function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+if(!scene)update(dt);render();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-</script>
-</body>
-</html>
+</script></body></html>
