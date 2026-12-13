@@ -40,7 +40,15 @@ button:hover{background:rgba(140,70,140,.85)}
 .dots{letter-spacing:3px;color:#ffd76e;font-size:15px}
 #panel .foot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;font-size:18px}
 #summary{text-align:center}
-#summary .grade{font-size:110px;color:#ffd76e;text-shadow:0 6px 40px rgba(255,160,40,.8);line-height:1}
+#summary .grade{font-size:110px;color:#ffd76e;text-shadow:0 6px 40px rgba(255,160,40,.8);line-height:1;animation:stamp .65s cubic-bezier(.2,1.6,.35,1) both}
+@keyframes stamp{0%{transform:scale(2.6) rotate(-14deg);opacity:0}70%{transform:scale(.92) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(-3deg)}}
+.card,.row{transition:transform .18s ease,background .18s ease,box-shadow .18s ease}
+.card:hover{transform:translateY(-5px) scale(1.025);background:rgba(255,240,214,.16);box-shadow:0 14px 28px rgba(0,0,0,.32)}
+.row:hover{transform:translateX(-4px);background:rgba(255,240,214,.08)}
+.row.flash{animation:upgradeFlash .8s ease both}
+@keyframes upgradeFlash{0%{background:rgba(255,215,110,.65);box-shadow:0 0 28px rgba(255,190,60,.8)}100%{background:transparent}}
+.coinfly{position:absolute;z-index:30;font-size:25px;pointer-events:none;filter:drop-shadow(0 3px 8px rgba(0,0,0,.5));transition:transform .85s cubic-bezier(.25,.8,.3,1),opacity .85s}
+#banner{transition:opacity .4s,transform .45s cubic-bezier(.2,1.4,.3,1)}
 </style></head><body>
 <canvas id="gl"></canvas>
 <div class="badge" id="title"><b>Ember Cove 3D</b><span>Last Light Catch</span></div>
@@ -116,8 +124,20 @@ c+=vec3(1.0,0.82,0.50)*smoothstep(0.9993,0.9997,s)*1.3*(1.0-night);
 vec3 md=normalize(vec3(0.55,0.62,-0.55));float m=max(dot(d,md),0.0);
 c+=vec3(0.92,0.95,1.0)*smoothstep(0.99955,0.99985,m)*(0.25+night*1.4);
 c+=vec3(0.55,0.62,0.9)*pow(m,60.0)*night*0.35;
-vec3 cell=floor(d*160.0);float st=step(0.997,hash(cell))*smoothstep(0.12,0.5,h);
-c+=vec3(st)*(0.10+night*0.75)*(0.7+0.3*sin(time*3.0+hash(cell.zyx)*40.0));
+vec2 cp=vec2(d.x*2.4,d.y*7.0+d.x*0.7);
+float cloud=0.0;
+cloud+=sin(cp.x*1.15+time*0.018)*sin(cp.y*1.35-time*0.011);
+cloud+=0.55*sin(cp.x*3.1-cp.y*1.7+time*0.026);
+cloud+=0.28*sin(cp.x*6.7+cp.y*4.3-time*0.04);
+float cmask=smoothstep(0.62,1.28,cloud)*smoothstep(0.035,0.20,h)*smoothstep(0.88,0.42,h);
+float cedge=smoothstep(0.30,0.62,cloud)*(1.0-cmask);
+vec3 cloudCol=mix(vec3(0.48,0.27,0.48),vec3(0.10,0.09,0.25),night);
+c=mix(c,cloudCol,cmask*0.30);
+c+=vec3(1.0,0.52,0.22)*cedge*pow(s,2.0)*(1.0-night*0.72)*0.55;
+c+=vec3(1.0,0.78,0.45)*cmask*pow(s,18.0)*(1.0-night)*0.35;
+vec3 cell=floor(d*190.0);float tw=hash(cell.zyx);
+float st=step(0.9965,hash(cell))*smoothstep(0.10,0.48,h)*(1.0-cmask*0.85);
+c+=vec3(st)*(0.08+night*0.95)*pow(0.5+0.5*sin(time*(2.0+tw*5.0)+tw*80.0),2.0);
 c=clamp((c*1.1*(2.51*c*1.1+0.03))/(c*1.1*(2.43*c*1.1+0.59)+0.14),0.0,1.0);
 gl_FragColor=vec4(c,1.0);}`);
 const water=prog(`precision mediump float;
@@ -141,13 +161,18 @@ float glit=step(0.965,hash(floor(vW.xz*3.0)+floor(time*3.0)));
 c+=vec3(1.0,0.55,0.24)*(spec*1.6+glit*spec*1.4)*(1.0-night*0.72);
 vec3 md=normalize(vec3(0.55,0.62,-0.55));
 c+=vec3(0.75,0.82,1.0)*pow(max(dot(R,md),0.0),180.0)*(0.3+night*1.6);
+float caust=pow(max(0.0,sin(vW.x*4.6+time*1.7)+sin(vW.z*5.2-time*1.35)+sin((vW.x-vW.z)*2.7+time*0.8)),3.0)/42.0;
+float shore=smoothstep(18.0,3.0,distance(vW.xz,vec2(0.0,-2.0)));
+c=mix(c,vec3(0.06,0.26,0.34),shore*0.10);
+c+=vec3(1.0,0.72,0.38)*caust*(0.05+shore*0.16)*(1.0-night*0.65);
+c+=vec3(0.65,0.9,1.0)*caust*night*0.08;
 float foam=0.0;
 vec2 posts[6];posts[0]=vec2(-1.65,2.6);posts[1]=vec2(1.65,-1.2);posts[2]=vec2(-1.65,-5.2);posts[3]=vec2(1.65,-7.6);posts[4]=vec2(-1.65,4.0);posts[5]=vec2(1.65,-3.6);
 for(int i=0;i<6;i++){float pd=distance(vW.xz,posts[i]);
 foam+=smoothstep(0.85,0.28,pd)*(0.55+0.45*sin(time*2.6-pd*9.0));}
 foam+=smoothstep(2.6,1.2,distance(vW.xz,vec2(-7.0,-13.0)))*0.5;
 foam+=smoothstep(3.4,1.6,distance(vW.xz,vec2(9.0,-19.0)))*0.5;
-foam+=smoothstep(0.965,0.995,hash(floor(vW.xz*2.2)+floor(time*1.6)))*0.10;
+foam+=smoothstep(0.985,0.998,hash(floor(vW.xz*2.2)+floor(time*1.6)))*0.035;
 c=mix(c,vec3(0.96,0.97,1.0),clamp(foam,0.0,0.8)*0.75);
 c=clamp((c*1.12*(2.51*c*1.12+0.03))/(c*1.12*(2.43*c*1.12+0.59)+0.14),0.0,1.0);
 float d=distance(camPos,vW);
@@ -197,7 +222,7 @@ const UPGRADES=[
 {id:'basket',name:'🧺 Basket',desc:'Hold more unsold fish',base:25}];
 const G={state:'aim',charge:0,chargeDir:1,coins:0,caught:0,unsold:0,day:180,dayTotal:180,night:0.25,
 levels:{rod:0,bait:0,line:0,lamp:0,basket:0},log:[],codex:{},streak:0,best:null,weather:'Golden Dusk',wMul:1,
-bobber:[0,-2,0],bobV:[0,0,0],waitT:0,biteT:0,fish:null,fishPos:[0,-2,0],tension:.4,surge:0,dist:0,panel:null,over:false,guide:0,time:0};
+bobber:[0,-2,0],bobV:[0,0,0],waitT:0,biteT:0,fish:null,fishPos:[0,-2,0],tension:.4,surge:0,dist:0,panel:null,over:false,guide:0,time:0,castAnim:0,fps:60,particleScale:1,ach:{}};
 const scene=new URLSearchParams(location.search).get('scene');
 let AC=null;function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();
 const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);let last=0;
@@ -217,7 +242,7 @@ const $=id=>document.getElementById(id);
 function banner(t,sub=''){const b=$('banner');b.innerHTML=t+(sub?`<small>${sub}</small>`:'');b.style.opacity=1;clearTimeout(b._t);b._t=setTimeout(()=>b.style.opacity=0,2400)}
 function hint(t){$('hint').innerHTML=t}
 function syncHUD(){$('coins').textContent='🪙 '+G.coins;$('caught').textContent=G.caught;$('unsold').textContent=G.unsold;
-$('weather').textContent=(G.weather==='Meteor Shower'?'☄️ ':G.weather==='Sea Mist'?'🌫️ ':G.weather==='Golden Tide'?'🌊 ':'🌇 ')+G.weather;
+$('weather').textContent=(G.weather==='Meteor Shower'?'☄️ ':G.weather==='Sea Mist'?'🌫️ ':G.weather==='Golden Tide'?'🌊 ':G.weather==='Rain Shower'?'🌧️ ':'🌇 ')+G.weather;
 const m=Math.floor(Math.max(0,G.day)/60),s=Math.floor(Math.max(0,G.day)%60);$('clock').textContent=m+':'+String(s).padStart(2,'0');
 $('dayfill').style.width=(G.day/G.dayTotal*100)+'%'}
 function openPanel(kind){G.panel=kind;const p=$('panel');p.style.display='block';
@@ -227,23 +252,31 @@ p.innerHTML=`<h2>📖 Catch Log &amp; Codex</h2><div class="sub">${G.caught} cau
 <div class="foot"><span>Unsold catch: <b>${G.unsold}🪙</b></span><span><button onclick="sellAll()">Sell all</button> <button onclick="closePanel()">Close</button></span></div>`}
 else if(kind==='shop'){p.innerHTML=`<h2>🛒 Cove Shop</h2><div class="sub">Sell the day's catch, upgrade your gear. Balance 🪙 ${G.coins} · unsold ${G.unsold}🪙</div>
 ${UPGRADES.map(u=>{const lv=G.levels[u.id],cost=lv>=5?null:Math.round(u.base*Math.pow(1.8,lv));
-return`<div class="row"><div class="grow">${u.name} <span class="dots">${'●'.repeat(lv)}${'○'.repeat(5-lv)}</span><div class="desc">${u.desc}</div></div>
+return`<div class="row" id="row-${u.id}"><div class="grow">${u.name} <span class="dots">${'●'.repeat(lv)}${'○'.repeat(5-lv)}</span><div class="desc">${u.desc}</div></div>
 ${cost===null?'<b>MAX</b>':`<button onclick="buy('${u.id}')" ${G.coins<cost?'disabled style="opacity:.45"':''}>Upgrade · ${cost}🪙</button>`}</div>`}).join('')}
 <div class="foot"><span>${G.weather==='Golden Tide'?'🌊 Golden Tide: prices ×2!':''}</span><span><button onclick="sellAll()">Sell catch (${G.unsold}🪙)</button> <button onclick="closePanel()">Close</button></span></div>`}
-else if(kind==='summary'){const score=G.coins+G.unsold;const grade=score>=500?'S':score>=320?'A':score>=180?'B':'C';
+else if(kind==='summary'){const score=G.coins+G.unsold;const grade=score>=500?'S':score>=320?'A':score>=180?'B':'C';coinRain();
 p.innerHTML=`<div id="summary"><h2>🌙 Day's End at Ember Cove</h2><div class="grade">${grade}</div>
 <div class="sub" style="font-size:19px">🎣 ${G.caught} fish · 🪙 ${score} total value${G.best?`<br>Best catch: ${G.best.icon} ${G.best.name} — ${G.best.kg}kg`:''}</div>
 <button onclick="newDay()">Fish another day</button></div>`}}
 window.closePanel=()=>{G.panel=null;$('panel').style.display='none'};
-window.sellAll=()=>{if(G.unsold>0){G.coins+=G.unsold;G.unsold=0;sfx.coin();syncHUD();if(G.panel)openPanel(G.panel)}};
+window.sellAll=()=>{if(G.unsold>0){const amt=G.unsold;G.coins+=amt;G.unsold=0;sfx.coin();coinFly();syncHUD();if(G.panel)openPanel(G.panel)}};
+function coinFly(){for(let i=0;i<9;i++){const e=document.createElement('div');e.className='coinfly';e.textContent='🪙';
+e.style.left=(58+Math.random()*18)+'vw';e.style.top=(62+Math.random()*16)+'vh';document.body.appendChild(e);
+requestAnimationFrame(()=>{e.style.transform=`translate(${(Math.random()-.5)*90}px,-${innerHeight*0.48+Math.random()*70}px) rotate(${Math.random()*420-210}deg) scale(.55)`;e.style.opacity='0'});
+setTimeout(()=>e.remove(),950)}}
+function coinRain(){for(let i=0;i<110;i++)parts.push({p:[-9+Math.random()*18,7+Math.random()*8,-12+Math.random()*10],
+v:[(Math.random()-.5)*1.2,-1-Math.random()*2.2,(Math.random()-.5)*1.2],life:2.8,t:0,col:[1,.82,.25],size:13,grav:-2.2})}
+function achieve(id,title,sub){if(G.ach[id])return;G.ach[id]=1;setTimeout(()=>banner('🏆 '+title,sub),650)}
 window.buy=id=>{const u=UPGRADES.find(x=>x.id===id),lv=G.levels[id];if(lv>=5)return;const cost=Math.round(u.base*Math.pow(1.8,lv));
-if(G.coins>=cost){G.coins-=cost;G.levels[id]++;sfx.coin();syncHUD();openPanel('shop')}};
+if(G.coins>=cost){G.coins-=cost;G.levels[id]++;sfx.coin();syncHUD();openPanel('shop');const r=$('row-'+id);if(r)r.classList.add('flash');burst([0.6,2.8,-2.4],22,[1,.85,.35],2.4,.8,10)}};
 window.newDay=()=>{G.day=G.dayTotal;G.over=false;G.state='aim';closePanel();hint('Hold <b>SPACE</b> to charge · release to cast');syncHUD()};
 $('blog').onclick=()=>{audio();openPanel('log')};$('bshop').onclick=()=>{audio();openPanel('shop')};
 const parts=[];
-function burst(p,n,col,spd=3,life=0.9,size=10,grav=-6){for(let i=0;i<n;i++){const a=Math.random()*6.283,e=Math.random()*1.1;
+function burst(p,n,col,spd=3,life=0.9,size=10,grav=-6){n=Math.max(2,Math.round(n*G.particleScale));for(let i=0;i<n;i++){const a=Math.random()*6.283,e=Math.random()*1.1;
 parts.push({p:[...p],v:[Math.cos(a)*Math.cos(e)*spd,Math.sin(e)*spd+1.6,Math.sin(a)*Math.cos(e)*spd],life:life*(0.6+Math.random()*0.7),t:0,col,size:size*(0.6+Math.random()*0.8),grav})}}
 const ripples=[];
+const shadowFish=Array.from({length:13},(_,i)=>({x:-14+((i*37)%29),z:-8-((i*53)%34),a:i*2.39,sp:.35+((i*17)%10)/18,sz:.55+((i*23)%10)/13,scatter:0}));
 function ripple(p,big=1){ripples.push({p:[p[0],0.06,p[2]],t:0,big})}
 let holding=false;
 function press(){audio();if(G.panel||G.over)return;
@@ -256,7 +289,7 @@ if(e.code==='KeyL')openPanel('log');if(e.code==='KeyB')openPanel('shop');if(e.co
 addEventListener('keyup',e=>{if(e.code==='Space')release()});
 cv.addEventListener('mousedown',press);addEventListener('mouseup',release);
 function castTarget(){const d=9+G.charge*(15+G.levels.rod*2.2);return[2.6+Math.sin(G.time*0.4)*0.8,0,-3.4-d]}
-function cast(){G.state='fly';const tgt=castTarget();G.bobber=rodTipWorld();
+function cast(){G.state='fly';G.castAnim=1;const tgt=castTarget();G.bobber=rodTipWorld();
 const T=1.05;G.bobV=[(tgt[0]-G.bobber[0])/T,(0-G.bobber[1])/T+0.5*9.8*T,(tgt[2]-G.bobber[2])/T];sfx.cast();
 hint('Wait for the bite… watch the bobber');G.guide=Math.max(G.guide,1)}
 function pickSpecies(){const deep=clamp((-G.bobber[2]-14)/22,0,1);let pool=SPECIES.map(sp=>{
@@ -264,7 +297,7 @@ let w=sp.w*(1+deep*sp.rar*1.5)*(1+G.levels.bait*0.35*sp.rar);
 if(G.weather==='Meteor Shower'&&sp.rar>=2)w*=3.2;if(G.weather==='Sea Mist'&&sp.rar===1)w*=1.8;return[sp,w]});
 let tot=pool.reduce((s,x)=>s+x[1],0),r=Math.random()*tot;
 for(const[sp,w]of pool){if((r-=w)<=0)return sp}return SPECIES[0]}
-function strike(){G.state='reel';G.fish=pickSpecies();G.dist=Math.hypot(G.bobber[0]-1.2,G.bobber[2]+2.6);
+function strike(){G.state='reel';shadowFish.forEach(f=>f.scatter=1.2);G.fish=pickSpecies();G.dist=Math.hypot(G.bobber[0]-1.2,G.bobber[2]+2.6);
 G.fishPos=[...G.bobber];G.tension=0.42;G.surge=0;$('tension').style.display='block';
 hint('Hold <b>SPACE</b> to reel · release when tension spikes!');burst(G.bobber,26,[.85,.95,1],3.4,.8,11);sfx.splash()}
 function endReel(ok){$('tension').style.display='none';G.state='aim';holding=false;
@@ -276,18 +309,24 @@ else{G.unsold+=val;G.log.push({sp,kg,val,sold:false})}
 G.caught++;G.streak++;const c=G.codex[sp.name]||(G.codex[sp.name]={n:0,best:0});c.n++;c.best=Math.max(c.best,kg);
 if(!G.best||val>G.best.val)G.best={...sp,kg,val};
 banner(`${sp.icon} ${sp.name}!`,`${kg} kg · ${val}🪙${G.streak>=3?' · 🔥 streak ×'+G.streak:''}`);
-burst([1.2,2.6,-2.6],34+sp.rar*16,sp.rar>=2?[1,.85,.35]:[.8,.95,1],3.6,1.1,12);sfx.catch(sp.rar)}
+burst([1.2,2.6,-2.6],34+sp.rar*16,sp.rar>=2?[1,.85,.35]:[.8,.95,1],3.6,1.1,12);sfx.catch(sp.rar);if(G.caught===1)achieve('first','First Catch','the cove provides');if(G.streak>=5)achieve('streak5','Five in a Row','on fire');if(sp.rar>=3)achieve('legend','Legendary Catch',sp.name);if(Object.keys(G.codex).length>=4)achieve('codex4','Half the Codex','keep exploring')}
 else{G.streak=0}
 G.fish=null;hint('Hold <b>SPACE</b> to charge · release to cast');syncHUD()}
-function update(dt){G.time+=dt;
-if(!scene&&!G.over&&!G.panel){G.day-=dt;G.night=clamp(0.18+(1-G.day/G.dayTotal)*0.82,0,1);
+function update(dt){G.time+=dt;G.castAnim=Math.max(0,G.castAnim-dt*1.45);
+for(const f of shadowFish){let tx=Math.sin(G.time*.11+f.a)*13,tz=-18+Math.cos(G.time*.09+f.a*1.7)*13;
+if(G.state==='wait'||G.state==='bite'){tx=G.bobber[0]+Math.sin(f.a+G.time)*1.8;tz=G.bobber[2]+Math.cos(f.a+G.time*.8)*1.8}
+if(f.scatter>0){f.scatter-=dt;tx=f.x+Math.sin(f.a)*18;tz=f.z-14}
+const dx=tx-f.x,dz=tz-f.z,d=Math.hypot(dx,dz)||1,sp=f.sp*(f.scatter>0?5:1);
+f.x+=dx/d*Math.min(d,sp*dt);f.z+=dz/d*Math.min(d,sp*dt);f.heading=Math.atan2(dx,dz)}
+if(G.weather==='Rain Shower'&&Math.random()<dt*18)ripple([-12+Math.random()*24,0,2-Math.random()*30],.45);
+if(!scene&&!G.over&&!G.panel){G.day-=dt;const dp=1-G.day/G.dayTotal;G.night=clamp(0.16+dp*0.48+Math.pow(Math.max(0,dp-0.48)/0.52,2)*0.42,0,1);
 if(G.day<=0){G.day=0;G.over=true;sfx.bell();openPanel('summary')}
-if(Math.random()<dt/55){const ws=['Golden Dusk','Meteor Shower','Sea Mist','Golden Tide'];
-G.weather=ws[Math.floor(Math.random()*ws.length)];G.wMul=G.weather==='Golden Tide'?2:G.weather==='Sea Mist'?1.3:1;
-banner(G.weather,G.weather==='Golden Tide'?'catch worth ×2':G.weather==='Meteor Shower'?'rare fish stir below':G.weather==='Sea Mist'?'prices +30%':'the cove glows');syncHUD()}}
+if(Math.random()<dt/55){const ws=['Golden Dusk','Meteor Shower','Sea Mist','Golden Tide','Rain Shower'];
+G.weather=ws[Math.floor(Math.random()*ws.length)];G.wMul=G.weather==='Golden Tide'?2:G.weather==='Sea Mist'?1.3:G.weather==='Rain Shower'?1.12:1;
+banner(G.weather,G.weather==='Golden Tide'?'catch worth ×2':G.weather==='Meteor Shower'?'rare fish stir below':G.weather==='Sea Mist'?'prices +30%':G.weather==='Rain Shower'?'fish rise to the rain':'the cove glows');syncHUD()}}
 if(G.state==='charge'&&!scene){G.charge+=G.chargeDir*dt*0.85;if(G.charge>1){G.charge=1;G.chargeDir=-1}if(G.charge<0){G.charge=0;G.chargeDir=1}}
 else if(G.state==='fly'){G.bobV[1]-=9.8*dt;G.bobber=add(G.bobber,scl(G.bobV,dt));
-if(G.bobber[1]<=0.05){G.bobber[1]=0.05;G.state='wait';G.waitT=1.2+Math.random()*3.2;ripple(G.bobber,1.4);burst(G.bobber,18,[.85,.95,1],2.2,.7,9);sfx.splash()}}
+if(G.bobber[1]<=0.05){G.bobber[1]=0.05;G.state='wait';shadowFish.forEach(f=>f.scatter=Math.max(f.scatter,.35));G.waitT=1.2+Math.random()*3.2;ripple(G.bobber,1.4);burst(G.bobber,18,[.85,.95,1],2.2,.7,9);sfx.splash()}}
 else if(G.state==='wait'){G.bobber[1]=0.05+Math.sin(G.time*2.4)*0.07;if(Math.random()<dt*0.7)ripple(G.bobber,0.7);
 G.waitT-=dt;if(G.waitT<=0){G.state='bite';G.biteT=0.85;hint('❗ <b>STRIKE!</b> Press SPACE now!');sfx.bite();ripple(G.bobber,2);burst(G.bobber,22,[1,1,1],2.8,.7,10)}}
 else if(G.state==='bite'){G.bobber[1]=-0.16+Math.sin(G.time*26)*0.05;G.biteT-=dt;
@@ -312,8 +351,8 @@ else if(G.dist>34){banner('It escaped to the deep…','');endReel(false)}}
 for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t+=dt;if(p.t>p.life){parts.splice(i,1);continue}
 p.v[1]+=p.grav*dt;p.p=add(p.p,scl(p.v,dt));if(p.p[1]<0)p.p[1]=0}
 for(let i=ripples.length-1;i>=0;i--){ripples[i].t+=dt;if(ripples[i].t>1.6)ripples.splice(i,1)}
-if(G.weather==='Meteor Shower'&&Math.random()<dt*2.2)
-parts.push({p:[-40+Math.random()*80,26+Math.random()*14,-70-Math.random()*40],v:[16,-11,0],life:1.5,t:0,col:[1,.9,.75],size:13,grav:0});
+if(G.weather==='Meteor Shower'&&Math.random()<dt*2.2){const mp=[-40+Math.random()*80,26+Math.random()*14,-70-Math.random()*40];
+for(let i=0;i<7;i++)parts.push({p:[mp[0]-i*1.35,mp[1]+i*.92,mp[2]],v:[16,-11,0],life:1.5-i*.11,t:0,col:[1,.9-i*.06,.75-i*.07],size:13-i*1.25,grav:0})}
 syncHUD()}
 function preset(){if(!scene)return;
 G.coins=145;G.caught=7;G.unsold=96;G.streak=4;G.night=0.32;G.day=118;
@@ -372,9 +411,28 @@ drawGeo(SPH,M(T(x,2.68,z),S(0.42,0.52,0.42)),[1,.72,.32],1.5*fl)}
 drawGeo(BOX,M(T(-1.25,0.88,2.6),Ry(.4),S(.66,.55,.66)),WOOD2);
 drawGeo(BOX,M(T(-1.18,1.38,2.55),Ry(-.2),S(.5,.44,.5)),WOOD);
 drawGeo(CYL,M(T(1.35,0.95,2.9),S(.5,.78,.5)),[.45,.3,.18]);
-drawGeo(CYL,M(T(-1.25,0.9,-2.2),S(.7,.6,.7)),[.62,.45,.24])}
-function fisherBase(){const lean=G.state==='charge'?-G.charge*0.35:G.state==='reel'?0.22:Math.sin(G.time*1.4)*0.03;
-return M(T(0.55,0.63,-2.4),Ry(-0.12),Rx(lean))}
+drawGeo(CYL,M(T(-1.25,0.9,-2.2),S(.7,.6,.7)),[.62,.45,.24]);
+for(let i=0;i<16;i++){const z=4.5-i*0.78;for(let gline=0;gline<3;gline++)
+drawGeo(BOX,M(T(-1.15+gline*1.05+Math.sin(i*7+gline)*.12,0.645,z),S(1.15,.018,.035)),gline%2?[.30,.18,.10]:[.62,.42,.24])}
+for(const[x,z]of[[-1.28,-.7],[1.28,-4.7],[-1.2,-6.6]]){
+for(let ring=0;ring<3;ring++)for(let i=0;i<14;i++){const a=i/14*6.283;
+drawGeo(SPHLO,M(T(x+Math.cos(a)*(.34-ring*.055),0.70+ring*.075,z+Math.sin(a)*(.34-ring*.055)),S(.11,.08,.11)),[.72,.56,.34])}}
+for(const[x,z]of[[1.3,1.35],[-1.32,-4.15]]){
+drawGeo(CYL,M(T(x,.98,z),S(.46,.72,.46)),[.38,.23,.13]);
+for(const y of[.70,.98,1.26])drawGeo(CYL,M(T(x,y,z),S(.50,.06,.50)),[.20,.13,.10])}
+const net=[];for(let i=0;i<=7;i++){const x=-1.55+i*.24;
+for(let j=0;j<=5;j++)net.push({p:[x,1.05-j*.16+Math.sin(i*1.7)*.025,3.65],col:[.82,.78,.62],size:3.2,a:.72})}
+drawPoints(net);
+const spans=[[[-1.65,2.6],[1.65,-1.2]],[[1.65,-1.2],[-1.65,-5.2]],[[-1.65,-5.2],[1.65,-7.6]]];
+for(const[a,b]of spans){const wire=[],bulbs=[];
+for(let i=0;i<=28;i++){const f=i/28,x=lerp(a[0],b[0],f),z=lerp(a[1],b[1],f),y=2.92-Math.sin(f*Math.PI)*.48;
+wire.push([x,y,z]);if(i%4===2)bulbs.push({p:[x,y-.13,z],col:[1,.76,.38],size:10,a:.65+G.night*.35})}
+drawLine(wire,[.16,.11,.09],.55);drawPoints(bulbs);
+for(const q of bulbs)drawGeo(SPH,M(T(...q.p),S(.13,.18,.13)),[1,.76,.38],1.15+G.night*.8)}}
+function fisherBase(){let lean=G.state==='charge'?-G.charge*0.38:G.state==='reel'?0.14+G.tension*0.30:Math.sin(G.time*1.4)*0.03;
+if(G.castAnim>0)lean+=Math.sin((1-G.castAnim)*Math.PI)*0.62;
+const crouch=G.state==='charge'?G.charge*0.10:0;
+return M(T(0.55,0.63-crouch,-2.4),Ry(-0.12+(G.castAnim>0?Math.sin((1-G.castAnim)*Math.PI)*0.22:0)),Rx(lean))}
 function drawFisher(t){const base=fisherBase();
 const skin=[.90,.62,.44],coat=[.02,.30,.44],pants=[.20,.18,.34],hat=[.92,.66,.26];
 drawGeo(CYL,M(base,T(-0.17,0.45,0),S(.30,.95,.30)),pants);
@@ -387,7 +445,10 @@ drawGeo(SPH,M(base,T(0,2.12,0),S(.52,.58,.52)),skin);
 drawGeo(CYL,M(base,T(0,2.34,0),S(.66,.08,.66)),hat);
 drawGeo(SPH,M(base,T(0,2.42,0),S(.55,.42,.55)),hat);
 drawGeo(BOX,M(base,T(0,1.86,0.26),S(.46,.18,.12)),[.85,.42,.20]);
-const grip=G.state==='charge'?-0.5-G.charge*0.5:-0.85;
+for(let i=0;i<5;i++){const sway=Math.sin(t*4.2-i*.85)*(0.05+i*.035)+(G.state==='reel'?G.tension*.08:0);
+drawGeo(BOX,M(base,T(sway,1.80-i*.15,.34+i*.075),Rx(.35+i*.13),Rz(sway*1.4),S(.30-i*.025,.17,.055)),i%2?[.96,.48,.22]:[.85,.34,.18])}
+drawGeo(BOX,M(base,T(.22,2.48,-.08),Rz(.16+Math.sin(t*3.1)*.035),S(.34,.07,.22)),[.96,.62,.22]);
+const grip=G.state==='charge'?-0.5-G.charge*0.55:G.castAnim>0?-1.35+Math.sin((1-G.castAnim)*Math.PI)*.75:-0.85;
 drawGeo(CYL,M(base,T(0.42,1.62,-0.28),Rx(grip),T(0,-0.34,0),S(.20,.78,.20)),coat);
 drawGeo(CYL,M(base,T(-0.40,1.58,-0.18),Rx(grip+0.25),T(0,-0.32,0),S(.20,.72,.20)),coat);
 drawGeo(SPH,M(base,T(0.46,1.95,-0.72),S(.2,.2,.2)),skin);
@@ -451,12 +512,17 @@ for(let i=0;i<40;i++){const side=i%2?1:-1;const x=side*(3.0+((i*37)%40)/10),z=-0
 const sway=Math.sin(t*1.6+i)*0.07;
 drawGeo(CYL6,M(T(x,0.45,z),Rz(sway),S(.045,1.3+((i*29)%10)/9,.045)),reedCol);
 if(i%3===0)drawGeo(CYL6,M(T(x+sway*1.1,1.25+((i*29)%10)/9,z),S(.11,.45,.11)),[.42,.28,.16])}
-const birds=[];
-for(let i=0;i<7;i++){const bx=-30+((t*1.7+i*13)%75),by=17+Math.sin(t+i*2)*1.6+i*0.8,bz=-62-i*4;
-const flap=Math.sin(t*9+i*2.4)*0.4;
-birds.push({p:[bx,by,bz],col:[.12,.10,.22],size:15,a:.9},
-{p:[bx-0.7,by+flap,bz],col:[.12,.10,.22],size:13,a:.9},{p:[bx+0.7,by+flap,bz],col:[.12,.10,.22],size:13,a:.9})}
+const birds=[];const leadX=-42+((t*2.0)%92),leadY=18+Math.sin(t*.8)*1.4;
+for(let i=0;i<11;i++){const side=i===0?0:(i%2?1:-1),rank=Math.ceil(i/2);
+const bx=leadX-side*rank*2.3,by=leadY+rank*.55+Math.sin(t*2+i)*.18,bz=-58-rank*2.4;
+const flap=Math.sin(t*9+i*1.7)*0.42;
+birds.push({p:[bx,by,bz],col:[.12,.10,.22],size:9,a:.82},
+{p:[bx-0.72,by+flap,bz],col:[.12,.10,.22],size:8,a:.82},{p:[bx+0.72,by+flap,bz],col:[.12,.10,.22],size:8,a:.82})}
 drawPoints(birds);
+if(G.weather==='Sea Mist'){const mist=[];
+for(let i=0;i<52;i++){const x=-28+((i*17+t*(1.1+(i%5)*.16))%58),z=-8-((i*29)%46),y=.7+((i*13)%22)/8;
+mist.push({p:[x,y,z],col:[.88,.84,.96],size:34+(i%6)*9,a:.045+((i%4)*.012)})}
+drawPoints(mist)}
 if(G.night>0.35){const ff=[];for(let i=0;i<26;i++){const x=Math.sin(i*12.9+t*0.35)*9,z=-2-((i*37)%60)/5,y=1+Math.abs(Math.sin(t*0.9+i*2.7))*2.2;
 ff.push({p:[x,y,z],col:[1,.9,.5],size:6,a:(G.night-0.3)*(0.5+0.5*Math.sin(t*3+i*4))})}drawPoints(ff)}}
 function render(){const t=G.time;
@@ -464,8 +530,8 @@ sunDir=norm([-0.62,lerp(0.30,0.02,G.night),-1]);
 let camT=[4.6,4.8,10.5],lookT=[-0.6,1.7,-15];
 if(G.state==='charge'){camT=[6.4,4.7,11.0];lookT=[-0.8,1.8,-16]}
 if(G.state==='reel'||G.state==='bite'){camT=[6.0,4.3,6.8];lookT=[G.fishPos[0]*0.5-0.6,1.1,G.fishPos[2]*0.75]}
-if(scene==='cast'){camT=[6.4,4.7,11.0];lookT=[-0.8,1.8,-16]}
-if(scene==='hook'){camT=[8.2,4.9,6.0];lookT=[1.7,1.2,-13.5]}
+if(scene==='cast'){camT=[6.15,4.55,10.7];lookT=[-0.75,1.75,-16.2]}
+if(scene==='hook'){camT=[7.9,4.65,5.7];lookT=[1.65,1.25,-13.2]}
 camPos=[lerp(camPos[0],camT[0],0.06),lerp(camPos[1],camT[1],0.06),lerp(camPos[2],camT[2],0.06)];
 const shake=G.state==='charge'&&G.charge>0.92?0.03:0;
 const eye=add(camPos,[Math.sin(t*47)*shake,Math.cos(t*53)*shake,0]);
@@ -490,7 +556,15 @@ gl.uniform3fv(water.u.fogCol,[lerp(.78,.26,G.night),lerp(.40,.18,G.night),lerp(.
 gl.enableVertexAttribArray(pa);gl.vertexAttribPointer(pa,3,gl.FLOAT,false,0,0);
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,waterGeo.ib);
 gl.drawElements(gl.TRIANGLES,waterGeo.n,gl.UNSIGNED_SHORT,0);gl.disableVertexAttribArray(pa)}
+for(const f of shadowFish){const base=M(T(f.x,-.34+Math.sin(t*2+f.a)*.05,f.z),Ry(f.heading||0));
+drawGeo(SPH,M(base,S(.34*f.sz,.16*f.sz,1.25*f.sz)),[.05,.13,.24],0);
+drawGeo(CONE,M(base,T(0,0,.78*f.sz),Rx(-Math.PI/2),S(.42*f.sz,.55*f.sz,.07*f.sz)),[.05,.13,.24],0)}
 drawScenery(t);drawDock(t);drawFisher(t);
+if(G.weather==='Rain Shower'){const rain=[];
+for(let i=0;i<190;i++){const x=-18+((i*37)%37)+Math.sin(i)*1.5,z=4-((i*53)%42);
+const y=8-((t*13+i*1.37)%8);rain.push({p:[x,y,z],col:[.72,.86,1],size:5.5,a:.48});
+rain.push({p:[x-.08,y+.42,z],col:[.72,.86,1],size:4,a:.28})}
+drawPoints(rain)}
 const glows=[];
 for(const[x,z]of[[-1.65,2.6],[1.65,-1.2],[-1.65,-5.2],[1.65,-7.6]])
 glows.push({p:[x,2.68,z],col:[1,.70,.30],size:30,a:0.13+G.night*0.16});
@@ -526,8 +600,11 @@ drawPoints(ring);
 if(-tgt[2]>21){const sh=[];for(let i=0;i<12;i++)sh.push({p:[tgt[0]+Math.sin(t*2+i)*1.6,-0.05,tgt[2]+Math.cos(t*1.7+i*2)*1.2],
 col:[.15,.25,.4],size:15,a:.55});drawPoints(sh)}}
 if(['fly','wait','bite'].includes(G.state)){
-drawGeo(SPH,M(T(...G.bobber),S(.34,.34,.34)),[.95,.28,.22],0.25);
-drawGeo(SPH,M(T(G.bobber[0],G.bobber[1]+0.12,G.bobber[2]),S(.30,.22,.30)),[1,1,1],0.2);
+const bobTilt=G.state==='bite'?Math.sin(t*24)*.28:Math.sin(t*2.4)*.16;
+const bobY=G.bobber[1]+(G.state==='wait'?Math.sin(t*2.4+1.1)*.045:0);
+drawGeo(SPH,M(T(G.bobber[0],bobY,G.bobber[2]),Rz(bobTilt),Rx(bobTilt*.55),S(.34,.40,.34)),[.95,.28,.22],0.25);
+drawGeo(SPH,M(T(G.bobber[0]+bobTilt*.16,bobY+0.15,G.bobber[2]),Rz(bobTilt),S(.30,.22,.30)),[1,1,1],0.2);
+drawGeo(CYL,M(T(G.bobber[0]+bobTilt*.28,bobY+0.34,G.bobber[2]),Rz(bobTilt),S(.045,.38,.045)),[1,.85,.35],.5);
 const line=[];for(let i=0;i<=20;i++){const f=i/20;
 line.push([lerp(tip[0],G.bobber[0],f),lerp(tip[1],G.bobber[1],f)-Math.sin(f*Math.PI)*0.55,lerp(tip[2],G.bobber[2],f)])}
 drawLine(line,[1,1,1],0.8);
@@ -560,10 +637,12 @@ makeThumbs();preset();syncHUD();
 if(scene){G.time=scene==='hook'?4.35:2.2;for(let i=0;i<40;i++)update(0.016);
 if(scene==='hook'){G.fishPos=[3.8,1.8,-12.8];burst(G.fishPos,46,[.88,.96,1],3.6,1.0,13);
 for(let i=0;i<14;i++)update(0.03);G.fishPos=[3.8,1.7,-12.8];G.tension=0.62;$('tfill').style.width='62%'}
-camPos=scene==='hook'?[8.2,4.9,6.0]:scene==='cast'?[6.4,4.7,11.0]:[4.6,4.8,10.5];
+camPos=scene==='hook'?[7.9,4.65,5.7]:scene==='cast'?[6.15,4.55,10.7]:[4.6,4.8,10.5];
 render();window.__ready=true}
 let last=performance.now();
-function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
+function frame(now){const raw=Math.max(1,now-last),dt=Math.min(0.05,raw/1000);last=now;
+G.fps=G.fps*.94+(1000/raw)*.06;
+G.particleScale=G.fps<34?.38:G.fps<47?.62:G.fps<57?.84:1;
 if(!scene)update(dt);render();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 </script></body></html>
