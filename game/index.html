@@ -103,7 +103,7 @@ attribute vec3 pos;attribute vec3 nor;uniform mat4 mvp;uniform mat4 model;
 varying vec3 vN;varying vec3 vW;
 void main(){vec4 w=model*vec4(pos,1.0);vW=w.xyz;vN=normalize(mat3(model[0].xyz,model[1].xyz,model[2].xyz)*nor);gl_Position=mvp*vec4(pos,1.0);}`,`
 precision mediump float;varying vec3 vN;varying vec3 vW;
-uniform vec4 col;uniform vec3 sunDir;uniform vec3 fogCol;uniform vec3 camPos;uniform float night;
+uniform vec4 col;uniform vec3 sunDir;uniform vec3 fogCol;uniform vec3 camPos;uniform float night;uniform float spec;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0);}
 void main(){vec3 N=normalize(vN);float dif=max(dot(N,sunDir),0.0);
 vec3 amb=mix(vec3(0.22,0.20,0.40),vec3(0.10,0.10,0.28),night);
@@ -112,6 +112,9 @@ vec3 c=col.rgb*(amb+dif*sun)+col.rgb*col.a;
 vec3 V=normalize(camPos-vW);
 float rim=pow(1.0-max(dot(N,V),0.0),2.6)*max(dot(N,sunDir)*0.5+0.5,0.0);
 c+=mix(vec3(1.0,0.55,0.22),vec3(0.55,0.45,0.95),night)*rim*0.55;
+vec3 H=normalize(sunDir+V);float sp=pow(max(dot(N,H),0.0),mix(10.0,110.0,spec))*spec;
+c+=mix(vec3(1.0,0.62,0.34),vec3(0.55,0.60,0.95),night)*sp*0.85;
+c+=col.rgb*max(dot(N,V),0.0)*0.14;
 vec3 lamps[4];lamps[0]=vec3(-1.65,2.68,2.6);lamps[1]=vec3(1.65,2.68,-1.2);lamps[2]=vec3(-1.65,2.68,-5.2);lamps[3]=vec3(1.65,2.68,-7.6);
 for(int i=0;i<4;i++){vec3 L=lamps[i]-vW;float ld=length(L);
 float att=1.0/(1.0+ld*ld*0.14);c+=col.rgb*vec3(1.0,0.62,0.28)*max(dot(N,L/max(ld,0.001)),0.0)*att*(0.55+night*0.9);}
@@ -214,6 +217,37 @@ function sphGeo(w=12,h=9){const tris=[];const P=(i,j)=>{const th=i/w*6.283,ph=j/
 for(let i=0;i<w;i++)for(let j=0;j<h;j++)tris.push([P(i,j),P(i+1,j),P(i+1,j+1)],[P(i,j),P(i+1,j+1),P(i,j+1)]);return geo(tris)}
 function coneGeo(seg=9){return cylGeo(seg,0.001)}
 const BOX=boxGeo(),CYL=cylGeo(12),CYL6=cylGeo(6),SPH=sphGeo(),SPHLO=sphGeo(8,6),CONE=coneGeo(10),CONE7=coneGeo(7);
+function geoN(tris){const pos=[],nor=[];for(const t of tris)for(const v of t){pos.push(...v[0]);nor.push(...v[1])}
+const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.STATIC_DRAW);
+const nb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(nor),gl.STATIC_DRAW);
+return{b,nb,n:pos.length/3}}
+function sphS(w=20,h=14){const tris=[];const P=(i,j)=>{const th=i/w*6.283,ph=j/h*Math.PI;
+const p=[Math.sin(ph)*Math.cos(th)*.5,Math.cos(ph)*.5,Math.sin(ph)*Math.sin(th)*.5];return[p,norm(scl(p,2))]};
+for(let i=0;i<w;i++)for(let j=0;j<h;j++)tris.push([P(i,j),P(i+1,j),P(i+1,j+1)],[P(i,j),P(i+1,j+1),P(i,j+1)]);return geoN(tris)}
+function cylS(seg=16,rTop=.8){const tris=[];const P=(a,y,r)=>{const p=[Math.cos(a)*r,y,Math.sin(a)*r];
+return[p,norm([Math.cos(a),0.18,Math.sin(a)])]};
+for(let i=0;i<seg;i++){const a=i/seg*6.283,b=(i+1)/seg*6.283;
+tris.push([P(a,-.5,1),P(b,-.5,1),P(b,.5,rTop)],[P(a,-.5,1),P(b,.5,rTop),P(a,.5,rTop)]);
+tris.push([[[0,.5,0],[0,1,0]],[[Math.cos(a)*rTop,.5,Math.sin(a)*rTop],[0,1,0]],[[Math.cos(b)*rTop,.5,Math.sin(b)*rTop],[0,1,0]]]);
+tris.push([[[0,-.5,0],[0,-1,0]],[[Math.cos(b),-.5,Math.sin(b)],[0,-1,0]],[[Math.cos(a),-.5,Math.sin(a)],[0,-1,0]]])}return geoN(tris)}
+function latheS(prof,seg=26){const tris=[];const P=(i,j)=>{const a=i/seg*6.283;const[r,y]=prof[j];
+const q0=prof[Math.max(0,j-1)],q1=prof[Math.min(prof.length-1,j+1)];
+let nr=-(q1[1]-q0[1]),ny=(q1[0]-q0[0]);const l=Math.hypot(nr,ny)||1;nr/=l;ny/=l;
+return[[Math.cos(a)*r,y,Math.sin(a)*r],[Math.cos(a)*nr,ny,Math.sin(a)*nr]]};
+for(let i=0;i<seg;i++)for(let j=0;j<prof.length-1;j++)
+tris.push([P(i,j),P(i+1,j),P(i+1,j+1)],[P(i,j),P(i+1,j+1),P(i,j+1)]);return geoN(tris)}
+function torusS(R,r,seg=24,tube=10){const tris=[];const P=(i,j)=>{const a=i/seg*6.283,b=j/tube*6.283;
+const c=[Math.cos(a)*R,0,Math.sin(a)*R];const n=[Math.cos(a)*Math.cos(b),Math.sin(b),Math.sin(a)*Math.cos(b)];
+return[add(c,scl(n,r)),n]};
+for(let i=0;i<seg;i++)for(let j=0;j<tube;j++)tris.push([P(i,j),P(i+1,j),P(i+1,j+1)],[P(i,j),P(i+1,j+1),P(i,j+1)]);return geoN(tris)}
+const SPHS=sphS(),CYLS=cylS(16,.82),CYLST=cylS(14,.52),TOR=torusS(1,.15,26,10);
+function ball(base,p,s,col,em=0,spec=0,rot){drawGeo(SPHS,M(base,T(...p),...(rot||[]),S(...s)),col,em,spec)}
+function bx(base,p,s,col,em=0,spec=0,rot){drawGeo(BOX,M(base,T(...p),...(rot||[]),S(...s)),col,em,spec)}
+function limb(base,a,b,r,col,em=0,spec=0,taper=.82){const d=sub(b,a),len=Math.hypot(...d)||.001,mid=scl(add(a,b),.5);
+const yaw=Math.atan2(d[0],d[2]),pitch=Math.atan2(d[1],Math.hypot(d[0],d[2]));
+drawGeo(taper<.65?CYLST:CYLS,M(base,T(...mid),Ry(yaw),Rx(Math.PI/2-pitch),S(r,len,r)),col,em,spec);
+ball(base,a,[r*2,r*2,r*2],col,em,spec);ball(base,b,[r*2*taper,r*2*taper,r*2*taper],col,em,spec)}
+function ring(base,p,R,tube,col,em=0,spec=0,rot){drawGeo(TOR,M(base,T(...p),...(rot||[]),S(R,tube/0.15,R)),col,em,spec)}
 const waterGeo=(()=>{const N=72,SZ=340,pos=[],idx=[];for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)pos.push((i/N-.5)*SZ,0,(j/N-.5)*SZ-40);
 for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i;idx.push(a,a+1,a+N+1,a+1,a+N+2,a+N+1)}
 const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.STATIC_DRAW);
@@ -407,10 +441,10 @@ if(scene==='log')openPanel('log');
 if(scene==='shop'){G.levels={rod:2,bait:1,line:2,lamp:1,basket:1};G.weather='Golden Tide';openPanel('shop')}
 syncHUD()}
 let VP=ident(),camPos=[0,4,10],sunDir=norm([-0.45,0.30,-1]);
-function drawGeo(g,model,col,em=0){gl.useProgram(solid.p);
+function drawGeo(g,model,col,em=0,spec=0){gl.useProgram(solid.p);
 gl.uniformMatrix4fv(solid.u.mvp,false,mul(VP,model));gl.uniformMatrix4fv(solid.u.model,false,model);
 gl.uniform4f(solid.u.col,col[0],col[1],col[2],em);
-gl.uniform3fv(solid.u.sunDir,sunDir);gl.uniform3fv(solid.u.camPos,camPos);gl.uniform1f(solid.u.night,G.night);
+gl.uniform3fv(solid.u.sunDir,sunDir);gl.uniform3fv(solid.u.camPos,camPos);gl.uniform1f(solid.u.night,G.night);gl.uniform1f(solid.u.spec,spec);
 const fog=[lerp(.78,.26,G.night),lerp(.40,.18,G.night),lerp(.42,.38,G.night)];
 gl.uniform3fv(solid.u.fogCol,fog);
 const pa=solid.at.pos,na=solid.at.nor;
@@ -474,61 +508,289 @@ let lean=G.state==='charge'?-Math.pow(G.charge,1.5)*0.42:G.state==='reel'?0.14+G
 if(G.castAnim>0)lean+=Math.sin((1-G.castAnim)*Math.PI)*0.62;
 const crouch=G.state==='charge'?Math.pow(G.charge,1.4)*0.12:0;
 const breath=idle?Math.sin(G.time*1.9)*0.022:0,shift=idle?Math.sin(G.time*0.55)*0.055:0;
-return M(T(0.55+shift,0.63-crouch+breath,-2.4),Ry(-0.12+(idle?Math.sin(G.time*0.55)*0.05:0)+(G.castAnim>0?Math.sin((1-G.castAnim)*Math.PI)*0.22:0)),Rz(idle?Math.sin(G.time*0.55)*0.028:0),Rx(lean))}
+return M(T(0.55+shift,0.63-crouch+breath,-2.4),Ry(-0.12+(idle?Math.sin(G.time*0.55)*0.05:0)+(G.castAnim>0?Math.sin((1-G.castAnim)*Math.PI)*0.22:0)),Rz(idle?Math.sin(G.time*0.55)*0.028:0),Rx(lean),S(1.13,1.13,1.13))}
+function drawHand(base,grip,rd,skin,skinD,flip){
+const u=norm(cross(rd,[0,1,0])),v=norm(cross(rd,u));
+ball(base,add(grip,scl(u,-0.085*flip)),[.15,.19,.09],skin,0,.28,[Ry(Math.atan2(rd[0],rd[2]))]);
+ball(base,add(add(grip,scl(u,-0.10*flip)),scl(rd,-0.07)),[.13,.15,.10],skin,0,.28);
+for(let f=0;f<4;f++){const off=(f-1.5)*0.058,len=[0.92,1.05,1.0,0.8][f];let prev=null;
+for(let k=0;k<=4;k++){const a=flip*(0.5+k/4*3.9*len);
+const p=add(add(grip,scl(rd,off)),add(scl(u,Math.cos(a)*0.082),scl(v,Math.sin(a)*0.082)));
+if(prev)limb(base,prev,p,0.027,skin,0,.3,.9);prev=p;
+if(k===4)ball(base,add(p,scl(v,0.012)),[.045,.03,.05],[.96,.82,.74],0,.5)}}
+let prev=null;for(let k=0;k<=3;k++){const a=flip*(3.6-k/3*2.6);
+const p=add(add(grip,scl(rd,-0.11)),add(scl(u,Math.cos(a)*0.09),scl(v,Math.sin(a)*0.09)));
+if(prev)limb(base,prev,p,0.032,skinD,0,.3,.9);prev=p}}
 function drawFisher(t){const base=fisherBase();
-const skin=[.90,.62,.44],coat=[.02,.30,.44],pants=[.20,.18,.34],hat=[.92,.66,.26];
-drawGeo(CYL,M(base,T(-0.17,0.45,0),S(.30,.95,.30)),pants);
-drawGeo(CYL,M(base,T(0.17,0.45,0.05),S(.30,.95,.30)),pants);
-drawGeo(BOX,M(base,T(-0.17,0.03,-0.08),S(.3,.12,.55)),DARK);
-drawGeo(BOX,M(base,T(0.17,0.03,-0.03),S(.3,.12,.55)),DARK);
-drawGeo(CYL,M(base,T(0,1.35,0),S(.78*(1+Math.sin(t*1.9)*0.02),1.05,.55*(1+Math.sin(t*1.9)*0.03))),coat);
-drawGeo(BOX,M(base,T(0,1.02,0),S(.8,.16,.58)),[.55,.36,.18]);
-drawGeo(SPH,M(base,T(0,2.12,0),S(.52,.58,.52)),skin);
-drawGeo(CYL,M(base,T(0,2.34,0),S(.66,.08,.66)),hat);
-drawGeo(SPH,M(base,T(0,2.42,0),S(.55,.42,.55)),hat);
-drawGeo(BOX,M(base,T(0,1.86,0.26),S(.46,.18,.12)),[.85,.42,.20]);
-for(let i=0;i<5;i++){const sway=Math.sin(t*4.2-i*.85)*(0.05+i*.035)+(G.state==='reel'?G.tension*.08:0);
-drawGeo(BOX,M(base,T(sway,1.80-i*.15,.34+i*.075),Rx(.35+i*.13),Rz(sway*1.4),S(.30-i*.025,.17,.055)),i%2?[.96,.48,.22]:[.85,.34,.18])}
-drawGeo(BOX,M(base,T(.22,2.48,-.08),Rz(.16+Math.sin(t*3.1)*.035),S(.34,.07,.22)),[.96,.62,.22]);
-const grip=G.state==='charge'?-0.5-G.charge*0.55:G.castAnim>0?-1.35+Math.sin((1-G.castAnim)*Math.PI)*.75:-0.85;
-drawGeo(CYL,M(base,T(0.42,1.62,-0.28),Rx(grip),T(0,-0.34,0),S(.20,.78,.20)),coat);
-drawGeo(CYL,M(base,T(-0.40,1.58,-0.18),Rx(grip+0.25),T(0,-0.32,0),S(.20,.72,.20)),coat);
-drawGeo(SPH,M(base,T(0.46,1.95,-0.72),S(.2,.2,.2)),skin);
+const skin=[.90,.62,.44],skinD=[.80,.52,.36],skinL=[.96,.70,.52];
+const coat=[.03,.32,.46],coatD=[.02,.23,.35],coatL=[.07,.42,.56];
+const pants=[.20,.19,.36],pantsD=[.15,.14,.28],hat=[.94,.68,.27],hatD=[.80,.52,.18];
+const leather=[.42,.26,.15],leatherD=[.30,.18,.10],metal=[.72,.74,.78],cream=[.96,.90,.78];
+const hair=[.23,.15,.10],beard=[.32,.24,.18];
+const ch=G.state==='charge'?Math.pow(G.charge,1.4):0;
+const cast=G.castAnim>0?Math.sin((1-G.castAnim)*Math.PI):0;
+const reel=G.state==='reel'?1:0, idle=(G.state==='aim'||G.state==='wait'||G.state==='bite');
+/* ---- legs & boots ---- */
+const legPose=[{hip:[-0.17,1.04,0.02],knee:[-0.21,0.60,-0.14],ankle:[-0.22,0.30,-0.20]},
+{hip:[0.17,1.04,0.04],knee:[0.23,0.60,0.10],ankle:[0.25,0.30,0.16]}];
+for(const L of legPose){
+limb(base,L.hip,L.knee,0.165,pants,0,.06,.78);
+limb(base,L.knee,L.ankle,0.13,pants,0,.06,.82);
+ball(base,L.knee,[.27,.27,.27],pantsD,0,.06);
+ball(base,[L.knee[0],L.knee[1]+0.02,L.knee[2]-0.10],[.20,.22,.10],pantsD,0,.05);
+limb(base,[L.hip[0],L.hip[1]-0.06,L.hip[2]-0.15],[L.knee[0],L.knee[1]+0.08,L.knee[2]-0.13],0.016,pantsD,0,.05,.9);
+bx(base,[L.hip[0]*1.55,0.94,L.hip[2]-0.10],[.05,.20,.16],pantsD,0,.05,[Rz(L.hip[0]>0?-0.35:0.35)]);
+ring(base,[L.ankle[0],0.34,L.ankle[2]],0.145,0.035,pantsD,0,.06);
+drawGeo(CYLS,M(base,T(L.ankle[0],0.20,L.ankle[2]),S(.155,.34,.155)),leather,0,.45);
+ring(base,[L.ankle[0],0.37,L.ankle[2]],0.155,0.03,leatherD,0,.45);
+ball(base,[L.ankle[0],0.10,L.ankle[2]-0.13],[.25,.17,.46],leather,0,.5);
+ball(base,[L.ankle[0],0.09,L.ankle[2]-0.32],[.23,.15,.20],leatherD,0,.55);
+ball(base,[L.ankle[0],0.035,L.ankle[2]-0.12],[.27,.07,.55],[.16,.11,.08],0,.25);
+bx(base,[L.ankle[0],0.05,L.ankle[2]+0.13],[.24,.10,.12],[.16,.11,.08],0,.25);
+for(let i=0;i<4;i++){const y=0.17+i*0.055;
+limb(base,[L.ankle[0]-0.07,y,L.ankle[2]-0.145],[L.ankle[0]+0.07,y+0.045,L.ankle[2]-0.145],0.013,cream,0,.1,.9);
+limb(base,[L.ankle[0]+0.07,y,L.ankle[2]-0.145],[L.ankle[0]-0.07,y+0.045,L.ankle[2]-0.145],0.013,cream,0,.1,.9);
+ball(base,[L.ankle[0]-0.085,y,L.ankle[2]-0.13],[.03,.03,.03],metal,0,.9);
+ball(base,[L.ankle[0]+0.085,y,L.ankle[2]-0.13],[.03,.03,.03],metal,0,.9)}
+ring(base,[L.ankle[0],0.40,L.ankle[2]+0.14],0.05,0.016,leatherD,0,.4,[Rx(0.4)]);}
+/* ---- torso jacket ---- */
+const breathe=1+Math.sin(t*1.9)*0.015;
+const torsoGeo=drawFisher._t||(drawFisher._t=latheS([[0.02,0.96],[0.20,0.94],[0.34,0.86],[0.415,0.68],[0.43,0.46],[0.40,0.24],[0.36,0.06],[0.37,0.0],[0.30,-0.03]],28));
+drawGeo(torsoGeo,M(base,T(0,0.98,0),S(breathe,1,0.74*breathe)),coat,0,.08);
+ball(base,[-0.37,1.76,0],[.34,.32,.34],coat,0,.08);
+ball(base,[0.37,1.76,0],[.34,.32,.34],coat,0,.08);
+ball(base,[0,1.86,0.16],[.52,.30,.30],coatD,0,.08);
+ring(base,[0,1.03,0],0.365,0.045,coatD,0,.08,[S(1,1,1)]);
+drawGeo(CYLS,M(base,T(0,1.06,0),S(.385,.13,.29)),leather,0,.45);
+bx(base,[0,1.06,-0.285],[.17,.11,.035],metal,0,.95);
+bx(base,[0,1.06,-0.30],[.10,.055,.02],leatherD,0,.4);
+for(const x of[-0.24,-0.08,0.08,0.24])bx(base,[x,1.06,x<0?0.24:0.24],[.045,.15,.04],leatherD,0,.4);
+ball(base,[0,1.74,-0.285],[.30,.34,.12],cream,0,.05);
+limb(base,[-0.13,1.88,-0.24],[0,1.60,-0.315],0.035,coatD,0,.08,.9);
+limb(base,[0.13,1.88,-0.24],[0,1.60,-0.315],0.035,coatD,0,.08,.9);
+bx(base,[0,1.36,-0.325],[.045,.62,.03],[.55,.58,.62],0,.8);
+for(let i=0;i<9;i++)bx(base,[i%2?0.028:-0.028,1.10+i*0.062,-0.335],[.03,.028,.018],metal,0,.9);
+bx(base,[0,1.62,-0.35],[.05,.11,.025],metal,0,.95,[Rx(0.25)]);
+for(const s of[-1,1]){
+bx(base,[s*0.21,1.52,-0.29],[.20,.16,.045],coatD,0,.08,[Ry(s*-0.28)]);
+bx(base,[s*0.21,1.615,-0.30],[.21,.055,.05],coatL,0,.08,[Ry(s*-0.28)]);
+ball(base,[s*0.21,1.60,-0.335],[.045,.045,.03],metal,0,.9);
+bx(base,[s*0.25,1.22,-0.26],[.22,.20,.05],coatD,0,.08,[Ry(s*-0.4),Rz(s*0.12)]);
+bx(base,[s*0.25,1.335,-0.275],[.23,.06,.055],coatL,0,.08,[Ry(s*-0.4)]);
+for(let i=0;i<4;i++)bx(base,[s*(0.16+i*0.055),1.13,-0.30+i*0.012],[.035,.02,.02],cream,0,.1,[Ry(s*-0.4)]);}
+/* back details (camera side): yoke, vent, satchel strap+bag, hood */
+bx(base,[0,1.68,0.30],[.62,.10,.05],coatD,0,.08,[Rx(-0.18)]);
+bx(base,[0,1.30,0.325],[.035,.62,.03],coatD,0,.08);
+limb(base,[-0.34,1.82,0.26],[0.30,1.14,0.30],0.045,leather,0,.45,.9);
+bx(base,[0.38,1.02,0.22],[.34,.40,.16],leather,0,.45,[Ry(0.5),Rz(-0.06)]);
+bx(base,[0.40,1.16,0.26],[.35,.16,.17],leatherD,0,.45,[Ry(0.5)]);
+ball(base,[0.47,1.08,0.33],[.06,.06,.04],metal,0,.95);
+ball(base,[0,1.90,0.24],[.46,.26,.22],coatD,0,.08);
+ring(base,[0,1.93,0.20],0.20,0.055,coatL,0,.08,[Rx(1.15)]);
+/* ---- scarf ---- */
+ring(base,[0,1.90,-0.02],0.235,0.095,[.92,.42,.18],0,.1,[Rx(0.12)]);
+ring(base,[0,1.84,-0.02],0.25,0.07,[.80,.32,.14],0,.1,[Rx(-0.08)]);
+ball(base,[0.16,1.82,-0.20],[.17,.15,.15],[.96,.48,.22],0,.1);
+for(let i=0;i<6;i++){const sway=Math.sin(t*4.2-i*.85)*(0.05+i*.04)+(reel?G.tension*.09:0);
+const p=[0.10+sway,1.72-i*.145,0.30+i*.085];
+ball(base,p,[.30-i*.02,.16,.055],i%2?[.96,.48,.22]:[.85,.34,.18],0,.1,[Rx(.4+i*.14),Rz(sway*1.5)]);
+if(i===5)for(let f=0;f<5;f++)limb(base,[p[0]-0.10+f*0.05,p[1]-0.07,p[2]+0.05],
+[p[0]-0.11+f*0.055+sway,p[1]-0.20,p[2]+0.10],0.012,[.96,.55,.25],0,.1,.9)}
+for(let i=0;i<4;i++){const sway=Math.sin(t*3.6-i*.9+1.4)*(0.04+i*.03);
+ball(base,[-0.14+sway,1.70-i*.13,-0.26-i*.01],[.24-i*.015,.15,.08],i%2?[.85,.34,.18]:[.96,.48,.22],0,.1,[Rx(-.15-i*.1),Rz(sway*1.4)])}
+/* ---- head ---- */
+const headYaw=-0.88+Math.sin(t*0.6)*0.07+(reel?-0.12:0)+(ch?0.18:0);
+const headPitch=0.10+reel*0.16-ch*0.12+cast*0.10;
+const head=M(base,T(0,1.94,0),Ry(headYaw),Rx(headPitch));
+drawGeo(CYLS,M(head,T(0,-0.06,0.01),S(.115,.22,.115)),skinD,0,.25);
+ball(head,[0,-0.10,-0.10],[.09,.10,.07],skinD,0,.25);
+ball(head,[0,0.30,0.07],[.54,.58,.56],hair,0,.12);
+ball(head,[-0.24,0.16,0.05],[.16,.34,.30],hair,0,.12);
+ball(head,[0.24,0.16,0.05],[.16,.34,.30],hair,0,.12);
+ball(head,[0,0.26,0],[.50,.58,.54],skin,0,.3);
+ball(head,[0,0.06,-0.05],[.41,.36,.43],skin,0,.3);
+ball(head,[0,-0.045,-0.15],[.22,.17,.20],skin,0,.3);
+ball(head,[-0.155,0.12,-0.185],[.19,.17,.15],skinL,0,.32);
+ball(head,[0.155,0.12,-0.185],[.19,.17,.15],skinL,0,.32);
+ball(head,[-0.17,0.045,-0.20],[.13,.10,.08],[.94,.55,.42],0,.25);
+ball(head,[0.17,0.045,-0.20],[.13,.10,.08],[.94,.55,.42],0,.25);
+limb(head,[0,0.24,-0.24],[0,0.10,-0.33],0.045,skin,0,.32,.7);
+ball(head,[0,0.085,-0.345],[.11,.10,.10],skinL,0,.35);
+ball(head,[-0.04,0.045,-0.335],[.035,.03,.03],[.45,.25,.18],0,.2);
+ball(head,[0.04,0.045,-0.335],[.035,.03,.03],[.45,.25,.18],0,.2);
+for(const s of[-1,1]){
+ball(head,[s*0.255,0.18,0.0],[.08,.16,.12],skin,0,.3);
+ball(head,[s*0.285,0.18,-0.01],[.045,.10,.075],[.85,.50,.38],0,.3);
+ball(head,[s*0.105,0.265,-0.225],[.095,.11,.07],[.98,.97,.94],0,.55);
+ball(head,[s*0.105,0.265,-0.268],[.052,.058,.035],[.30,.18,.10],0,.6);
+ball(head,[s*0.105,0.265,-0.29],[.028,.032,.02],[.05,.04,.04],0,.6);
+ball(head,[s*0.088,0.29,-0.30],[.018,.018,.012],[1,1,1],0.9,.6);
+ball(head,[s*0.105,0.325,-0.225],[.11,.055,.06],skinD,0,.3);
+limb(head,[s*0.045,0.375,-0.245],[s*0.17,0.355,-0.215],0.026,hair,0,.1,.85);
+limb(head,[s*0.25,0.30,-0.06],[s*0.245,0.08,-0.10],0.045,beard,0,.08,.8);}
+ball(head,[0,0.005,-0.255],[.15,.045,.06],[.78,.38,.34],0,.4);
+ball(head,[0,-0.045,-0.25],[.13,.05,.06],[.85,.45,.40],0,.4);
+ball(head,[-0.075,0.045,-0.25],[.16,.07,.08],beard,0,.08,[Rz(0.35)]);
+ball(head,[0.075,0.045,-0.25],[.16,.07,.08],beard,0,.08,[Rz(-0.35)]);
+for(let i=0;i<9;i++){const a=-1.15+i*0.29;
+ball(head,[Math.sin(a)*0.20,-0.06-Math.cos(a)*0.055,-0.10-Math.cos(a)*0.13],
+[.13,.20,.13],i%2?beard:[.38,.29,.21],0,.08)}
+ball(head,[0,-0.20,-0.13],[.24,.30,.22],beard,0,.08);
+ball(head,[0,-0.30,-0.10],[.16,.20,.16],[.38,.29,.21],0,.08);
+/* hat */
+const hatM=M(head,T(0,0.42,0.02),Rx(-0.16),Rz(0.05+Math.sin(t*3.1)*0.012));
+const hatGeo=drawFisher._h||(drawFisher._h=latheS([[0.02,0.30],[0.17,0.295],[0.255,0.26],[0.30,0.19],[0.315,0.10],[0.32,0.045],
+[0.40,0.03],[0.50,0.0],[0.58,-0.06],[0.59,-0.09],[0.50,-0.055],[0.40,-0.025],[0.325,-0.01]],30));
+drawGeo(hatGeo,M(hatM,S(1,1,1.07)),hat,0,.12);
+ring(hatM,[0,0.075,0],0.322,0.038,[.05,.34,.40],0,.15,[S(1,1,1.07)]);
+bx(hatM,[0.31,0.075,0.10],[.07,.09,.05],[.05,.34,.40],0,.15,[Ry(0.5)]);
+ball(hatM,[-0.20,0.30,-0.12],[.10,.05,.10],hatD,0,.12);
+limb(hatM,[-0.30,0.02,0.02],[-0.24,-0.34,-0.06],0.014,leatherD,0,.4,.9);
+limb(hatM,[0.30,0.02,0.02],[0.24,-0.34,-0.06],0.014,leatherD,0,.4,.9);
+ball(hatM,[0.30,0.16,-0.16],[.07,.26,.035],[.15,.55,.50],0,.2,[Rz(-0.5),Rx(-0.3)]);
+/* ---- arms & hands ---- */
+const gripR=[0.46+cast*0.10,1.88-ch*0.16+cast*0.16,-0.70+ch*0.22-cast*0.30];
+const elbowR=[0.64+cast*0.06,1.36-ch*0.08+cast*0.30,-0.26+ch*0.16-cast*0.38];
+const crank=reel?[Math.cos(t*9)*0.075,Math.sin(t*9)*0.075,0]:[0,0,0];
+const gripL=[0.24+cast*0.08+crank[0],1.70-ch*0.12+cast*0.12+crank[1],-0.84+ch*0.18-cast*0.26];
+const elbowL=[-0.54,1.34-ch*0.06+cast*0.22,-0.22+ch*0.14-cast*0.30];
+const shR=[0.40,1.72,-0.04],shL=[-0.40,1.72,-0.04];
+limb(base,shR,elbowR,0.145,coat,0,.08,.8);
+limb(base,shL,elbowL,0.145,coat,0,.08,.8);
+ball(base,elbowR,[.24,.24,.24],coatD,0,.08);
+ball(base,elbowL,[.24,.24,.24],coatD,0,.08);
+const foreR=scl(add(elbowR,gripR),.5),foreL=scl(add(elbowL,gripL),.5);
+limb(base,elbowR,foreR,0.115,coat,0,.08,.85);
+limb(base,elbowL,foreL,0.115,coat,0,.08,.85);
+limb(base,foreR,gripR,0.095,skin,0,.28,.85);
+limb(base,foreL,gripL,0.095,skin,0,.28,.85);
+ring(base,foreR,0.125,0.04,coatL,0,.08,[Rx(1.1),Rz(0.4)]);
+ring(base,foreL,0.125,0.04,coatL,0,.08,[Rx(1.1),Rz(-0.4)]);
 const bend=G.state==='charge'?Math.pow(G.charge,1.7)*0.55:G.state==='reel'?0.3+Math.pow(G.tension,1.4)*0.42:0.08;
+const rodDir=norm([1.0,Math.sin(1.25)*2.0-bend*1.5,-2.6]);
+drawHand(base,gripR,rodDir,skin,skinD,1);
+drawHand(base,gripL,rodDir,skin,skinD,-1);
+/* ---- rod, guides, reel ---- */
 const rodBase=xform(base,[0.46,1.9,-0.7]);
-for(let i=0;i<7;i++){const f=i/7,f2=(i+1)/7;
-const p1=[rodBase[0]+f*1.0,rodBase[1]+Math.sin(f*1.25)*2.0-bend*f*f*1.5,rodBase[2]-f*2.6];
-const p2=[rodBase[0]+f2*1.0,rodBase[1]+Math.sin(f2*1.25)*2.0-bend*f2*f2*1.5,rodBase[2]-f2*2.6];
+const rodPt=f=>[rodBase[0]+f*1.0,rodBase[1]+Math.sin(f*1.25)*2.0-bend*f*f*1.5,rodBase[2]-f*2.6];
+const rodCol=G.rodPreview>0?[1,.78,.30]:G.levels.rod>=3?[.62,.42,.20]:[.30,.19,.13];
+const segN=11;
+for(let i=0;i<segN;i++){const f=i/segN,f2=(i+1)/segN,p1=rodPt(f),p2=rodPt(f2);
 const mid=scl(add(p1,p2),.5),dir=sub(p2,p1),len=Math.hypot(...dir);
 const yaw=Math.atan2(dir[0],dir[2]),pitch=Math.atan2(dir[1],Math.hypot(dir[0],dir[2]));
-const rodCol=G.rodPreview>0?[1,.78,.30]:G.levels.rod>=3?[.62,.42,.20]:[.25,.16,.12];
-drawGeo(CYL,M(T(...mid),Ry(yaw),Rx(Math.PI/2-pitch),S((.055-f*.03)*(1+G.levels.rod*.10+(G.rodPreview>0?.5:0)),len,(.055-f*.03)*(1+G.levels.rod*.10+(G.rodPreview>0?.5:0)))),rodCol,G.rodPreview>0?0.9:0)}
+const rr=(0.052-f*0.034)*(1+G.levels.rod*.10+(G.rodPreview>0?.5:0));
+const c=[lerp(rodCol[0],rodCol[0]*0.55,f),lerp(rodCol[1],rodCol[1]*0.55,f),lerp(rodCol[2],rodCol[2]*0.6,f)];
+drawGeo(CYLS,M(T(...mid),Ry(yaw),Rx(Math.PI/2-pitch),S(rr,len,rr)),c,G.rodPreview>0?0.9:0,.55);
+if(i>0&&i%2===0)drawGeo(SPHS,M(T(...p1),S(rr*2.5,rr*2.5,rr*2.5)),metal,0,.9)}
+for(const f of[0.22,0.42,0.62,0.82,0.96]){const p=rodPt(f),p2=rodPt(Math.min(1,f+0.03));
+const dir=norm(sub(p2,p)),yaw=Math.atan2(dir[0],dir[2]),pitch=Math.atan2(dir[1],Math.hypot(dir[0],dir[2]));
+const gr=0.085-f*0.045;
+drawGeo(TOR,M(T(p[0],p[1]-gr*0.75,p[2]),Ry(yaw),Rx(Math.PI/2-pitch),S(gr,0.09,gr)),metal,0,.95);
+limb(ident(),[p[0],p[1]-0.01,p[2]],[p[0],p[1]-gr*0.75,p[2]],0.012,metal,0,.9,.9)}
+const butt=add(rodBase,scl(rodDir,-0.42));
+limb(ident(),butt,rodBase,0.058,[.72,.52,.32],0,.25,.92);
+for(let i=0;i<6;i++){const p=add(butt,scl(rodDir,0.05+i*0.065));
+const yaw=Math.atan2(rodDir[0],rodDir[2]),pitch=Math.atan2(rodDir[1],Math.hypot(rodDir[0],rodDir[2]));
+drawGeo(TOR,M(T(...p),Ry(yaw),Rx(Math.PI/2-pitch),S(0.062,0.10,0.062)),[.55,.38,.22],0,.3)}
+ball(ident(),butt,[.13,.13,.13],[.25,.16,.10],0,.5);
+const reelP=add(rodBase,[0.02,-0.20,-0.10]);
+bx(ident(),add(rodBase,[0,-0.09,-0.05]),[.07,.16,.07],metal,0,.9,[Rx(0.3)]);
+drawGeo(CYLS,M(T(...reelP),Rz(Math.PI/2),S(.125,.075,.125)),[.35,.38,.45],0,.9);
+drawGeo(TOR,M(T(reelP[0]+0.045,reelP[1],reelP[2]),Ry(Math.PI/2),S(0.105,0.55,0.105)),[.85,.88,.92],0,.35);
+drawGeo(CYLS,M(T(reelP[0]-0.05,reelP[1],reelP[2]),Rz(Math.PI/2),S(.14,.025,.14)),metal,0,.95);
+drawGeo(CYLS,M(T(reelP[0]+0.075,reelP[1],reelP[2]),Rz(Math.PI/2),S(.07,.04,.07)),[.20,.22,.28],0,.8);
+const crankA=reel?t*9:0.8;
+const crankEnd=[reelP[0]-0.10,reelP[1]+Math.cos(crankA)*0.16,reelP[2]+Math.sin(crankA)*0.16];
+limb(ident(),[reelP[0]-0.07,reelP[1],reelP[2]],crankEnd,0.02,metal,0,.9,.9);
+ball(ident(),crankEnd,[.075,.075,.11],leatherD,0,.5);
+for(let i=0;i<=10;i++){const a=i/10*Math.PI;
+ball(ident(),[reelP[0]+0.02,reelP[1]+Math.sin(a)*0.17,reelP[2]-Math.cos(a)*0.17],[.028,.028,.028],metal,0,.95)}
 if(G.rodPreview>0)drawPoints(Array.from({length:14},(_,i)=>({p:[rodBase[0]+Math.sin(t*6+i*2.1)*.5,rodBase[1]+1.1+Math.sin(t*4+i)*.8,rodBase[2]-1.2-i*.09],col:[1,.86,.4],size:8,a:.85})));
 const bb=1+Math.sin(G.basketBounce*Math.PI*3)*0.16*G.basketBounce;
-drawGeo(CYL,M(T(1.45,0.92,-3.35),S(.62*bb,.62/bb,.62*bb)),[.62,.45,.24]);
-drawGeo(CYL,M(T(1.45,1.24,-3.35),S(.66*bb,.08,.66*bb)),[.45,.32,.16])}
+drawGeo(CYLS,M(T(1.45,0.92,-3.35),S(.62*bb,.62/bb,.62*bb)),[.62,.45,.24],0,.15);
+drawGeo(CYLS,M(T(1.45,1.24,-3.35),S(.66*bb,.08,.66*bb)),[.45,.32,.16],0,.15);
+for(let i=0;i<10;i++){const a=i/10*6.283;
+limb(ident(),[1.45+Math.cos(a)*0.30,0.66,-3.35+Math.sin(a)*0.30],[1.45+Math.cos(a)*0.33,1.22,-3.35+Math.sin(a)*0.33],0.016,[.50,.36,.20],0,.12,.9)}}
+
 function rodTipWorld(){const rb=xform(fisherBase(),[0.46,1.9,-0.7]);
 const bend=G.state==='charge'?Math.pow(G.charge,1.7)*0.55:G.state==='reel'?0.3+Math.pow(G.tension,1.4)*0.42:0.08;
 return[rb[0]+1.0,rb[1]+Math.sin(1.25)*2.0-bend*1.5,rb[2]-2.6]}
-function drawFish(p,sp,t,scale=1,yaw=0.6){const wag=Math.sin(t*11)*0.35;
+function drawFish(p,sp,t,scale=1,yaw=0.6){const wag=Math.sin(t*11)*0.38;
 const base=M(T(...p),Ry(yaw),Rz(Math.sin(t*7)*0.12));
-const em=sp.rar>=2?0.55:0.08;
+const em=sp.rar>=2?0.5:0.07;
 const eel=sp.name.includes('Eel'),koi=sp.name.includes('Koi'),lan=sp.name.includes('Lanternfish');
 const sx=(eel?0.42:koi?0.85:0.66)*scale,sy=(eel?0.55:koi?1.0:0.86)*scale,sz=(eel?2.7:koi?1.75:2.05)*scale;
-drawGeo(SPH,M(base,S(sx,sy,sz)),sp.col,em);
-drawGeo(SPH,M(base,T(0,-0.18*scale,0.1*scale),S(sx*0.8,sy*0.7,sz*0.85)),sp.belly,em*0.7);
-drawGeo(SPH,M(base,T(0,sy*0.36,-sz*0.08),S(sx*0.42,sy*0.22,sz*0.66)),[1,1,1],0.30);
-if(sp.rar>=1)for(let i=0;i<3;i++)drawGeo(BOX,M(base,T(0,0,-sz*0.28+i*sz*0.26),S(sx*1.04,sy*0.92,0.09*scale)),sp.rar>=2?[1,.86,.35]:sp.belly,sp.rar>=2?1.1:0.35);
-if(sp.name==='Tide Runner')drawGeo(CONE,M(base,T(0,0.05*scale,-sz*0.62),Rx(Math.PI/2),S(.16*scale,.85*scale,.16*scale)),sp.col,em);
-drawGeo(CONE,M(base,T(0,0,1.15*scale),Ry(wag),Rx(-Math.PI/2),S(0.75*scale,0.85*scale,0.12*scale)),sp.col,em);
-drawGeo(CONE,M(base,T(0,0.48*scale,0.1*scale),S(0.1*scale,0.55*scale,0.7*scale)),sp.col,em);
-for(const s of[-1,1])drawGeo(CONE,M(base,T(s*0.36*scale,-0.1*scale,-0.35*scale),Rz(s*1.9),S(0.5*scale,0.6*scale,0.08*scale)),sp.belly,em);
-for(const s of[-1,1])drawGeo(SPH,M(base,T(s*0.24*scale,0.14*scale,-0.78*scale),S(.13*scale,.13*scale,.13*scale)),[.05,.05,.1],0.4);
-if(sp.name==='Koi King')drawGeo(CONE,M(base,T(0,0.62*scale,-0.55*scale),S(.4*scale,.45*scale,.4*scale)),[1,.85,.2],1.2);
-if(sp.name==='Abyss Lanternfish'){drawGeo(CYL,M(base,T(0,0.55*scale,-0.8*scale),Rx(.7),S(.05*scale,.6*scale,.05*scale)),sp.col,0.3);
-drawGeo(SPH,M(base,T(0,0.78*scale,-1.05*scale),S(.3*scale,.3*scale,.3*scale)),[1,.9,.5],2.2)}
+const dark=scl(sp.col,0.62),lite=[Math.min(1,sp.col[0]*1.25+.12),Math.min(1,sp.col[1]*1.25+.12),Math.min(1,sp.col[2]*1.25+.12)];
+/* body: segmented tapering sections with wag phase */
+const segN=eel?9:6;
+for(let i=0;i<segN;i++){const f=i/(segN-1);
+const prof=Math.sin(Math.PI*(0.12+f*0.80));
+const zz=lerp(-sz*0.42,sz*0.40,f);
+const xo=Math.sin(t*11-f*2.6)*0.10*scale*f*f;
+ball(base,[xo,0,zz],[sx*(0.55+prof*0.5),sy*(0.55+prof*0.5),sz*0.34],i%2?sp.col:lite,em,.75);
+ball(base,[xo,-sy*0.20,zz+sz*0.02],[sx*(0.45+prof*0.42),sy*(0.42+prof*0.4),sz*0.30],sp.belly,em*0.7,.7)}
+ball(base,[0,sy*0.34,-sz*0.05],[sx*0.5,sy*0.26,sz*0.7],lite,em+0.18,.85);
+/* scales: staggered rows on both flanks */
+for(const s of[-1,1])for(let r=0;r<4;r++)for(let i=0;i<7;i++){
+const f=i/6,zz=lerp(-sz*0.30,sz*0.32,f)+(r%2)*sz*0.045;
+const yy=(r-1.5)*sy*0.21,prof=Math.sin(Math.PI*(0.15+f*0.75));
+const xx=s*sx*(0.30+prof*0.22)*Math.cos((r-1.5)*0.42);
+ball(base,[xx,yy,zz],[0.05*scale,sy*0.20,sz*0.11],(i+r)%2?dark:lite,em,.85,[Rx(0.5),Ry(s*0.35)])}
+/* lateral line */
+for(const s of[-1,1])for(let i=0;i<9;i++){const f=i/8;
+ball(base,[s*sx*0.50,0,lerp(-sz*0.34,sz*0.36,f)],[0.035*scale,0.035*scale,0.07*scale],sp.belly,em+0.25,.8)}
+if(sp.rar>=1)for(let i=0;i<3;i++)drawGeo(TOR,M(base,T(0,0,-sz*0.26+i*sz*0.25),S(sx*0.54,sy*0.54,sx*0.54)),
+sp.rar>=2?[1,.86,.35]:sp.belly,sp.rar>=2?1.0:0.3,.8);
+/* head: snout, mouth, eyes, gill cover */
+ball(base,[0,-0.02*scale,-sz*0.47],[sx*0.72,sy*0.72,sz*0.30],sp.col,em,.75);
+ball(base,[0,-sy*0.16,-sz*0.55],[sx*0.5,sy*0.34,sz*0.22],sp.belly,em*0.7,.7);
+drawGeo(TOR,M(base,T(0,-sy*0.10,-sz*0.63),S(sx*0.30,sy*0.30,sx*0.30)),dark,em,.6);
+ball(base,[0,-sy*0.10,-sz*0.64],[sx*0.42,sy*0.42,0.06*scale],[.25,.08,.14],0,.4);
+if(lan)for(let i=0;i<7;i++){const a=i/6*6.283;
+drawGeo(CONE,M(base,T(Math.cos(a)*sx*0.24,-sy*0.10+Math.sin(a)*sy*0.24,-sz*0.66),Rx(-Math.PI/2),S(.05*scale,.16*scale,.05*scale)),[1,1,1],0.15,.6)}
+for(const s of[-1,1]){
+ball(base,[s*sx*0.34,sy*0.16,-sz*0.50],[0.16*scale,0.16*scale,0.16*scale],[.98,.97,.94],0,.7);
+ball(base,[s*sx*0.42,sy*0.16,-sz*0.52],[0.10*scale,0.10*scale,0.10*scale],[.25,.15,.08],0,.75);
+ball(base,[s*sx*0.47,sy*0.16,-sz*0.53],[0.055*scale,0.055*scale,0.055*scale],[.04,.04,.06],0,.8);
+ball(base,[s*sx*0.50,sy*0.22,-sz*0.56],[0.03*scale,0.03*scale,0.03*scale],[1,1,1],0.9,.8);
+ball(base,[s*sx*0.30,sy*0.30,-sz*0.48],[0.14*scale,0.06*scale,0.14*scale],dark,em,.6);
+ball(base,[s*sx*0.46,0,-sz*0.30],[0.07*scale,sy*0.72,sz*0.30],dark,em,.7,[Ry(s*0.3)]);
+for(let i=0;i<5;i++){const a=-0.9+i*0.45;
+ball(base,[s*sx*0.52,Math.sin(a)*sy*0.36,-sz*0.30+Math.cos(a)*sz*0.13],
+[0.04*scale,0.07*scale,0.07*scale],[.12,.08,.14],0,.5)}
+ball(base,[s*sx*0.20,sy*0.30,-sz*0.58],[0.035*scale,0.035*scale,0.035*scale],dark,em,.5)}
+if(sp.name==='Tide Runner'){limb(base,[0,0.05*scale,-sz*0.58],[0,0.10*scale,-sz*1.02],0.07*scale,sp.col,em,.7,.25);
+ball(base,[0,0.10*scale,-sz*1.02],[.05*scale,.05*scale,.12*scale],dark,em,.7)}
+/* fins with rays */
+const finCol=[lerp(sp.col[0],1,.25),lerp(sp.col[1],1,.25),lerp(sp.col[2],1,.25)];
+for(let i=0;i<3;i++){const zz=sz*(0.02+i*0.16),hh=sy*(0.52-i*0.10);
+ball(base,[Math.sin(t*11-1.2-i*.5)*0.05*scale,sy*0.42+hh*0.32,zz],[0.07*scale,hh,sz*0.20],finCol,em,.65,[Rx(-0.35-i*0.18)])}
+for(let i=0;i<6;i++)limb(base,[0,sy*0.44,sz*(-0.02+i*0.085)],
+[Math.sin(t*11-1.4)*0.06*scale,sy*(0.44+0.52-Math.abs(i-2.5)*0.07),sz*(0.06+i*0.085)],0.016*scale,dark,em,.6,.8);
+for(const s of[-1,1]){
+const flap=Math.sin(t*9+s)*0.35;
+ball(base,[s*sx*0.62,-sy*0.18,-sz*0.22],[sx*0.55,sy*0.34,0.07*scale],finCol,em,.65,[Rz(s*(0.7+flap)),Ry(s*0.5)]);
+for(let i=0;i<4;i++)limb(base,[s*sx*0.42,-sy*0.14,-sz*0.24],
+[s*sx*(0.78),-sy*(0.30-i*0.09),-sz*(0.16+i*0.05)],0.013*scale,dark,em,.6,.85);
+ball(base,[s*sx*0.30,-sy*0.52,sz*0.05],[sx*0.34,sy*0.30,0.06*scale],finCol,em,.65,[Rz(s*0.9),Rx(0.4)])}
+ball(base,[0,-sy*0.48,sz*0.30],[0.07*scale,sy*0.36,sz*0.24],finCol,em,.65,[Rx(0.5)]);
+/* tail: peduncle + forked lobes, phase-lagged wag */
+const tailX=Math.sin(t*11-2.8)*0.16*scale;
+limb(base,[Math.sin(t*11-2.2)*0.10*scale,0,sz*0.40],[tailX,0,sz*0.58],sx*0.20,sp.col,em,.75,.6);
+for(const s of[-1,1]){
+ball(base,[tailX+s*0.05*scale,s*sy*0.30,sz*0.72],[0.08*scale,sy*0.72,sz*0.34],finCol,em,.65,
+[Rx(s*0.55),Ry(wag*0.7)]);
+for(let i=0;i<4;i++)limb(base,[tailX,0,sz*0.58],
+[tailX+wag*0.10*scale,s*sy*(0.18+i*0.16),sz*(0.80-i*0.03)],0.014*scale,dark,em,.6,.85)}
+if(sp.name==='Koi King'){for(let i=0;i<5;i++){const a=i/4*Math.PI-Math.PI/2;
+drawGeo(CONE,M(base,T(Math.sin(a)*0.22*scale,sy*0.62+Math.cos(a)*0.10*scale,-sz*0.42),Rz(-Math.sin(a)*0.5),S(.13*scale,.34*scale,.13*scale)),[1,.85,.2],1.1,.8)}
+ring(base,[0,sy*0.56,-sz*0.42],0.24*scale,0.05*scale,[1,.85,.2],1.0,.85)}
+if(lan){limb(base,[0,sy*0.42,-sz*0.44],[0,sy*0.78,-sz*0.62],0.035*scale,sp.col,em,.6,.7);
+ball(base,[0,sy*0.84,-sz*0.66],[.30*scale,.30*scale,.30*scale],[1,.9,.5],2.2,.6);
+ball(base,[0,sy*0.84,-sz*0.66],[.16*scale,.16*scale,.16*scale],[1,1,.85],2.6,.6)}
 if(sp.rar>=2&&Math.random()<0.5)parts.push({p:add(p,[(Math.random()-.5)*1.4,(Math.random()-.5)*1.2,(Math.random()-.5)*1.4]),
 v:[0,0.7,0],life:.7,t:0,col:[1,.88,.45],size:9,grav:0})}
+
 function drawScenery(t){
 const mCols=[[.24,.19,.44],[.28,.21,.48],[.21,.18,.40]];
 [[-78,-125,52,30],[-28,-150,64,34],[82,-130,56,32],[-135,-100,58,27],[138,-95,62,29]].forEach((m,i)=>{
@@ -576,10 +838,10 @@ function wAmt(name){const cur=G.weather===name?G.wBlend:0,prev=G.wPrev===name?1-
 function render(){const t=G.time;
 sunDir=norm([-0.62,lerp(0.30,0.02,G.night),-1]);
 let camT=[4.6,4.8,10.5],lookT=[-0.6,1.7,-15];
-if(G.state==='charge'){camT=[6.4,4.7,11.0];lookT=[-0.8,1.8,-16]}
-if(G.state==='reel'||G.state==='bite'){camT=[6.0,4.3,6.8];lookT=[G.fishPos[0]*0.5-0.6,1.1,G.fishPos[2]*0.75]}
-if(scene==='cast'){camT=[6.15,4.55,10.7];lookT=[-0.75,1.75,-16.2]}
-if(scene==='hook'){camT=[7.9,4.65,5.7];lookT=[1.65,1.25,-13.2]}
+if(G.state==='charge'){camT=[5.6,4.1,8.6];lookT=[-0.6,1.9,-14]}
+if(G.state==='reel'||G.state==='bite'){camT=[6.4,4.0,5.2];lookT=[G.fishPos[0]*0.5-0.6,1.1,G.fishPos[2]*0.75]}
+if(scene==='cast'){camT=[5.3,3.95,8.0];lookT=[-0.45,1.95,-13.5]}
+if(scene==='hook'){camT=[6.9,4.15,4.4];lookT=[1.15,1.35,-11.5]}
 camPos=[lerp(camPos[0],camT[0],0.06),lerp(camPos[1],camT[1],0.06),lerp(camPos[2],camT[2],0.06)];
 const shake=0.045*G.shake+(G.state==='charge'&&G.charge>0.92?0.03:0);
 const eye=add(camPos,[Math.sin(t*47)*shake,Math.cos(t*53)*shake,0]);
@@ -699,7 +961,7 @@ makeThumbs();preset();syncHUD();
 if(scene){G.time=scene==='hook'?4.35:2.2;for(let i=0;i<40;i++)update(0.016);
 if(scene==='hook'){G.fishPos=[3.8,1.8,-12.8];burst(G.fishPos,46,[.88,.96,1],3.6,1.0,13);
 for(let i=0;i<14;i++)update(0.03);G.fishPos=[3.8,1.7,-12.8];G.tension=0.62;$('tfill').style.width='62%'}
-camPos=scene==='hook'?[7.9,4.65,5.7]:scene==='cast'?[6.15,4.55,10.7]:[4.6,4.8,10.5];
+camPos=scene==='hook'?[6.9,4.15,4.4]:scene==='cast'?[5.3,3.95,8.0]:[4.6,4.8,10.5];
 render();window.__ready=true}
 let last=performance.now();
 function frame(now){const raw=Math.max(1,now-last),dt=Math.min(0.05,raw/1000);last=now;
