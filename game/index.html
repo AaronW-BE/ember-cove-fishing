@@ -5,7 +5,7 @@
 *{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;overflow:hidden;background:#1a1033;font-family:Georgia,'Times New Roman',serif;color:#fff7e8}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block}
 #vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 58%,rgba(16,6,34,.42) 100%)}
-.badge{position:absolute;background:linear-gradient(150deg,rgba(52,30,80,.52),rgba(20,12,44,.46));border:1px solid rgba(255,205,130,.75);border-radius:16px;padding:9px 16px;backdrop-filter:blur(6px) saturate(1.2);-webkit-backdrop-filter:blur(6px) saturate(1.2);box-shadow:0 8px 28px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,235,200,.28);font-size:17px;letter-spacing:.4px;font-variant-numeric:tabular-nums}
+.badge{position:absolute;background:linear-gradient(150deg,rgba(34,20,64,.62),rgba(14,9,36,.58));border:1px solid rgba(255,205,130,.75);border-radius:16px;padding:9px 16px;backdrop-filter:blur(6px) saturate(1.2);-webkit-backdrop-filter:blur(6px) saturate(1.2);box-shadow:0 8px 28px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,235,200,.28);font-size:17px;letter-spacing:.4px;font-variant-numeric:tabular-nums}
 #title{top:18px;left:20px}#title b{font-size:25px;color:#ffd9a0;text-shadow:0 2px 12px rgba(255,140,40,.6)}
 #title span{display:block;font-size:12.5px;opacity:.85;letter-spacing:2.5px;text-transform:uppercase}
 #stats{top:18px;right:20px;text-align:right;line-height:1.5}
@@ -114,12 +114,12 @@ precision mediump float;varying vec3 vN;varying vec3 vW;
 uniform vec4 col;uniform vec3 sunDir;uniform vec3 fogCol;uniform vec3 camPos;uniform float night;uniform float spec;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0);}
 void main(){vec3 N=normalize(vN);float dif=max(dot(N,sunDir),0.0);
-vec3 amb=mix(vec3(0.22,0.20,0.40),vec3(0.10,0.10,0.28),night);
-vec3 sun=mix(vec3(1.05,0.56,0.30),vec3(0.30,0.26,0.52),night);
+vec3 amb=mix(vec3(0.16,0.17,0.38),vec3(0.08,0.09,0.26),night);
+vec3 sun=mix(vec3(1.25,0.62,0.30),vec3(0.30,0.26,0.52),night);
 vec3 c=col.rgb*(amb+dif*sun)+col.rgb*col.a;
 vec3 V=normalize(camPos-vW);
 float rim=pow(1.0-max(dot(N,V),0.0),2.6)*max(dot(N,sunDir)*0.5+0.5,0.0);
-c+=mix(vec3(1.0,0.55,0.22),vec3(0.55,0.45,0.95),night)*rim*0.55;
+c+=mix(vec3(1.0,0.55,0.22),vec3(0.55,0.45,0.95),night)*rim*0.26;
 vec3 H=normalize(sunDir+V);float sp=pow(max(dot(N,H),0.0),mix(10.0,110.0,spec))*spec;
 c+=mix(vec3(1.0,0.62,0.34),vec3(0.55,0.60,0.95),night)*sp*0.85;
 c+=col.rgb*max(dot(N,V),0.0)*0.14;
@@ -127,13 +127,14 @@ c+=col.rgb*max(dot(N,V),0.0)*0.14;
 float lampGlow=smoothstep(9.0,0.0,distance(vW.xz,vec2(0.0,-2.5)))*smoothstep(4.5,1.5,vW.y);
 c+=col.rgb*vec3(1.0,0.60,0.26)*lampGlow*(0.16+night*0.30);
 float lum=dot(c,vec3(0.333));
+c=mix(vec3(lum),c,1.22);
 c=mix(c,c*vec3(0.88,0.90,1.18),smoothstep(0.45,0.05,lum)*0.55);
 c=mix(c,c*vec3(1.14,0.96,0.78),smoothstep(0.45,0.95,lum)*0.5);
 c=aces(c*1.0);
 float d=distance(camPos,vW);
-float f=1.0-exp(-max(d-42.0,0.0)*0.0042);
+float f=1.0-exp(-max(d-42.0,0.0)*0.0021);
 f+=smoothstep(9.0,-1.0,vW.y)*smoothstep(45.0,140.0,d)*0.20;
-vec3 fog=mix(fogCol,vec3(0.98,0.55,0.34),smoothstep(60.0,190.0,d)*(1.0-night)*0.55);
+vec3 fog=mix(fogCol,vec3(0.85,0.42,0.26),smoothstep(60.0,190.0,d)*(1.0-night)*0.28);
 gl_FragColor=vec4(mix(c,aces(fog*1.05),clamp(f,0.0,0.92)),1.0);}`);
 const sky=prog(`precision mediump float;
 attribute vec3 pos;uniform mat4 mvp;varying vec3 vP;
@@ -141,10 +142,10 @@ void main(){vP=pos;vec4 p=mvp*vec4(pos,1.0);gl_Position=p.xyww;}`,`
 precision mediump float;varying vec3 vP;uniform float night;uniform vec3 sunDir;uniform float time;
 float hash(vec3 p){p=fract(p*vec3(0.1031,0.1030,0.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 void main(){vec3 d=normalize(vP);float h=clamp(d.y,-0.08,1.0);
-vec3 top=mix(vec3(0.23,0.16,0.52),vec3(0.03,0.03,0.16),night);
-vec3 mid=mix(vec3(0.72,0.32,0.52),vec3(0.16,0.10,0.34),night);
-vec3 hor=mix(vec3(0.98,0.52,0.26),vec3(0.42,0.22,0.38),night);
-vec3 c=mix(hor,mid,smoothstep(0.0,0.22,h));c=mix(c,top,smoothstep(0.18,0.65,h));
+vec3 top=mix(vec3(0.10,0.10,0.42),vec3(0.02,0.02,0.13),night);
+vec3 mid=mix(vec3(0.55,0.20,0.52),vec3(0.13,0.08,0.30),night);
+vec3 hor=mix(vec3(1.05,0.46,0.18),vec3(0.38,0.18,0.34),night);
+vec3 c=mix(hor,mid,smoothstep(0.0,0.13,h));c=mix(c,top,smoothstep(0.09,0.42,h));
 float s=max(dot(d,sunDir),0.0);
 c+=vec3(1.0,0.48,0.18)*pow(s,110.0)*0.42*(1.0-night*0.75);
 c+=vec3(1.0,0.82,0.50)*smoothstep(0.9993,0.9997,s)*1.3*(1.0-night);
@@ -179,12 +180,15 @@ float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973));q+=dot(q
 void main(){vec3 V=normalize(camPos-vW);
 vec3 N=normalize(vN+vec3(sin(vW.x*2.6+time*2.2)*0.055,0.0,cos(vW.z*2.9-time*1.8)*0.055));
 float fres=pow(1.0-max(dot(N,V),0.0),2.4);
-vec3 deep=mix(vec3(0.02,0.15,0.30),vec3(0.01,0.05,0.17),night);
-vec3 skyc=mix(vec3(0.52,0.26,0.34),vec3(0.12,0.10,0.34),night);
+vec3 deep=mix(vec3(0.01,0.13,0.30),vec3(0.01,0.04,0.16),night);
+vec3 skyc=mix(vec3(0.48,0.20,0.38),vec3(0.10,0.09,0.32),night);
 vec3 c=mix(deep,skyc,0.12+fres*0.72);
 vec3 R=reflect(-V,N);float spec=pow(max(dot(R,sunDir),0.0),300.0);
 float glit=step(0.965,hash(floor(vW.xz*3.0)+floor(time*3.0)));
 c+=vec3(1.0,0.55,0.24)*(spec*1.6+glit*spec*1.4)*(1.0-night*0.72);
+float path=smoothstep(16.0,0.0,abs(vW.x+vW.z*0.40+4.0))*smoothstep(-4.0,-30.0,vW.z);
+float spark=step(0.90,hash(floor(vec2(vW.x*2.2,vW.z*5.0))+floor(time*2.4)));
+c+=vec3(1.0,0.52,0.20)*path*(0.06+spark*0.30)*(1.0-night*0.7);
 vec3 md=normalize(vec3(0.55,0.62,-0.55));
 c+=vec3(0.75,0.82,1.0)*pow(max(dot(R,md),0.0),180.0)*(0.3+night*1.6);
 float caust=pow(max(0.0,sin(vW.x*4.6+time*1.7)+sin(vW.z*5.2-time*1.35)+sin((vW.x-vW.z)*2.7+time*0.8)),3.0)/42.0;
@@ -453,7 +457,7 @@ let solidReady=false;
 function drawGeo(g,model,col,em=0,spec=0){gl.useProgram(solid.p);
 if(!solidReady){solidReady=true;
 gl.uniform3fv(solid.u.sunDir,sunDir);gl.uniform3fv(solid.u.camPos,camPos);gl.uniform1f(solid.u.night,G.night);
-gl.uniform3fv(solid.u.fogCol,[lerp(.78,.26,G.night),lerp(.40,.18,G.night),lerp(.42,.38,G.night)])}
+gl.uniform3fv(solid.u.fogCol,[lerp(.46,.20,G.night),lerp(.24,.14,G.night),lerp(.44,.36,G.night)])}
 gl.uniformMatrix4fv(solid.u.mvp,false,mul(VP,model));gl.uniformMatrix4fv(solid.u.model,false,model);
 gl.uniform4f(solid.u.col,col[0],col[1],col[2],em);gl.uniform1f(solid.u.spec,spec);
 const pa=solid.at.pos,na=solid.at.nor;
@@ -480,7 +484,7 @@ const at=bindDyn(points.map(p=>({p,col,size:3.4*width,a:.95})));
 gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
 gl.drawArrays(gl.LINE_STRIP,0,points.length);gl.drawArrays(gl.POINTS,0,points.length);gl.disable(gl.BLEND);
 at.forEach(a=>gl.disableVertexAttribArray(a))}
-const WOOD=[.42,.27,.16],WOOD2=[.52,.35,.20],DARK=[.30,.19,.12];
+const WOOD=[.36,.21,.12],WOOD2=[.48,.30,.17],DARK=[.24,.14,.09];
 function drawDock(t){for(let i=0;i<16;i++){const z=4.5-i*0.78;
 drawGeo(BOX,M(T(0,0.55,z),S(3.6,0.16,0.68)),i%2?WOOD:WOOD2)}
 for(const x of[-1.65,1.65])for(let i=0;i<6;i++){const z=4-i*2.4;
@@ -801,19 +805,27 @@ if(sp.rar>=2&&Math.random()<0.5)parts.push({p:add(p,[(Math.random()-.5)*1.4,(Mat
 v:[0,0.7,0],life:.7,t:0,col:[1,.88,.45],size:9,grav:0})}
 
 function drawScenery(t){
-const mCols=[[.24,.19,.44],[.28,.21,.48],[.21,.18,.40]];
+const mCols=[[.16,.15,.38],[.20,.16,.42],[.13,.14,.34]];
 [[-78,-125,52,30],[-28,-150,64,34],[82,-130,56,32],[-135,-100,58,27],[138,-95,62,29]].forEach((m,i)=>{
 drawGeo(CONE7,M(T(m[0],m[3]/2-2,m[1]),Ry(i*1.3),S(m[2],m[3],m[2]*0.7)),mCols[i%3]);
-drawGeo(CONE7,M(T(m[0],m[3]-2-m[3]*0.09,m[1]),Ry(i*1.3),S(m[2]*0.19,m[3]*0.19,m[2]*0.13)),[.78,.74,.88])});
-drawGeo(SPHLO,M(T(34,-1.6,-58),S(20,6,14)),[.30,.34,.30]);
-drawGeo(CONE7,M(T(30,1.5,-56),S(7,7,7)),[.36,.36,.40]);
-for(let i=0;i<4;i++)drawGeo(CYL,M(T(36,2.2+i*2.6,-60),S(3.4-i*0.35,2.6,3.4-i*0.35)),i%2?[.92,.90,.88]:[.85,.30,.28]);
+drawGeo(CONE7,M(T(m[0]+m[2]*0.34,m[3]*0.30-2,m[1]+4),Ry(i*2.1),S(m[2]*0.52,m[3]*0.62,m[2]*0.4)),scl(mCols[i%3],0.8));
+drawGeo(CONE7,M(T(m[0],m[3]-2-m[3]*0.09,m[1]),Ry(i*1.3),S(m[2]*0.19,m[3]*0.19,m[2]*0.13)),[.92,.88,.98],0.12)});
+/* pine forest silhouettes on the far shore + lighthouse island (cheap cones) */
+const pineCol=[.02,.14,.13],pineCol2=[.03,.18,.15];
+for(let i=0;i<(qTier>=2?56:22);i++){const x=-95+((i*67)%190),z=-72-((i*31)%26),h=4.5+((i*17)%10)/2.2;
+drawGeo(CONE7,M(T(x,h/2-0.4,z),S(h*0.42,h,h*0.42)),i%2?pineCol:pineCol2)}
+for(let i=0;i<(qTier>=2?16:7);i++){const a=i*2.4,r=5.5+((i*13)%5),x=34+Math.cos(a)*r,z=-58+Math.sin(a)*r*0.7,h=2.6+((i*11)%7)/2.4;
+if(Math.hypot(x-36,z+60)>4.2)drawGeo(CONE7,M(T(x,h/2+0.6,z),S(h*0.44,h,h*0.44)),i%2?pineCol2:pineCol)}
+drawGeo(SPHLO,M(T(34,-1.6,-58),S(20,6,14)),[.16,.26,.22]);
+drawGeo(CONE7,M(T(30,1.5,-56),S(7,7,7)),[.24,.24,.30]);
+for(let i=0;i<4;i++)drawGeo(CYL,M(T(36,2.2+i*2.6,-60),S(3.4-i*0.35,2.6,3.4-i*0.35)),i%2?[.96,.93,.90]:[.88,.22,.20]);
 drawGeo(CYL,M(T(36,12.9,-60),S(2.5,1.7,2.5)),[.25,.22,.35]);
 drawGeo(SPH,M(T(36,12.9,-60),S(1.5,1.3,1.5)),[1,.9,.55],2.4);
 drawGeo(CONE,M(T(36,14.15,-60),S(3.0,2.0,3.0)),[.30,.16,.22]);
 const ba=t*0.45,beam=[];
 for(let i=1;i<20;i++){const d=i*2.2;beam.push({p:[36+Math.cos(ba)*d,12.9-d*0.055,-60+Math.sin(ba)*d],
-col:[1,.92,.6],size:9,a:0.05*(0.4+G.night)})}
+col:[1,.92,.6],size:6+i*0.9,a:0.06*(0.4+G.night)*(1-i/24)})}
+beam.push({p:[36,12.9,-60],col:[1,.88,.5],size:34,a:0.12+G.night*0.16});
 drawPoints(beam);
 const bob=Math.sin(t*1.1)*0.14,rock=Math.sin(t*0.9)*0.045;
 const boat=M(T(-13,0.15+bob,-24),Ry(0.7),Rz(rock));
@@ -824,12 +836,17 @@ drawGeo(CYL,M(boat,T(0,2.4,-0.4),S(.12,3.6,.12)),DARK);
 drawGeo(BOX,M(boat,T(0.55,2.5,-0.35),Ry(.25),S(1.15,2.5,0.06)),[.96,.90,.80]);
 drawGeo(SPH,M(boat,T(0,1.35,1.7),S(.4,.5,.4)),[1,.72,.32],1.6);
 [[-7,-13,2.2],[9,-19,3],[-16,-34,4],[15,-38,3.4],[-4.5,-8,1.2]].forEach((r,i)=>
-drawGeo(SPHLO,M(T(r[0],-r[2]*0.35,r[1]),Ry(i*2.1),S(r[2]*1.6,r[2],r[2]*1.2)),[.34,.33,.42]));
-const reedCol=[.16,.38,.26];
-for(let i=0;i<(qTier>=2?40:18);i++){const side=i%2?1:-1;const x=side*(3.0+((i*37)%40)/10),z=-0.5-((i*53)%70)/5;
-const sway=Math.sin(t*1.6+i)*0.07;
-drawGeo(CYL6,M(T(x,0.45,z),Rz(sway),S(.045,1.3+((i*29)%10)/9,.045)),reedCol);
-if(i%3===0)drawGeo(CYL6,M(T(x+sway*1.1,1.25+((i*29)%10)/9,z),S(.11,.45,.11)),[.42,.28,.16])}
+drawGeo(SPHLO,M(T(r[0],-r[2]*0.35,r[1]),Ry(i*2.1),S(r[2]*1.6,r[2],r[2]*1.2)),[.20,.20,.30]));
+const reedCol=[.03,.20,.13],reedCol2=[.05,.26,.16];
+for(let i=0;i<(qTier>=2?44:20);i++){const side=i%2?1:-1;
+const cl=Math.floor(i/4),x=side*(3.1+((cl*37)%38)/10)+((i*13)%10)/22-0.22,z=-0.8-((cl*53)%66)/5+((i*7)%10)/26;
+const sway=Math.sin(t*1.6+i)*0.07,hh=1.35+((i*29)%10)/8;
+drawGeo(CYL6,M(T(x,0.45,z),Rz(sway),S(.05,hh,.05)),i%2?reedCol:reedCol2);
+if(i%3===0)drawGeo(CYL6,M(T(x+sway*1.2,0.45+hh*0.62,z),S(.13,.5,.13)),[.36,.20,.10])}
+/* lily pads with a few blossoms */
+for(let i=0;i<(qTier>=2?12:6);i++){const x=(i%2?1:-1)*(3.4+((i*29)%30)/8),z=-2.5-((i*41)%52)/5;
+drawGeo(CYL6,M(T(x,0.05+Math.sin(t*1.4+i)*0.03,z),S(.38+((i*7)%5)/10,.05,.38+((i*7)%5)/10)),[.06,.30,.20]);
+if(i%4===0)drawGeo(SPHLO,M(T(x+0.2,0.18,z),S(.2,.16,.2)),[.98,.62,.78],0.25)}
 const birds=[];const leadX=-42+((t*2.0)%92),leadY=18+Math.sin(t*.8)*1.4;
 for(let i=0;i<11;i++){const side=i===0?0:(i%2?1:-1),rank=Math.ceil(i/2);
 const bx=leadX-side*rank*2.3,by=leadY+rank*.55+Math.sin(t*2+i)*.18,bz=-58-rank*2.4;
@@ -841,8 +858,8 @@ const mistAmt=wAmt('Sea Mist');if(mistAmt>0.02){const mist=[];
 for(let i=0;i<52;i++){const x=-28+((i*17+t*(1.1+(i%5)*.16))%58),z=-8-((i*29)%46),y=.7+((i*13)%22)/8;
 mist.push({p:[x,y,z],col:[.88,.84,.96],size:34+(i%6)*9,a:(.045+((i%4)*.012))*mistAmt})}
 drawPoints(mist)}
-if(G.night>0.35){const ff=[];for(let i=0;i<26;i++){const x=Math.sin(i*12.9+t*0.35)*9,z=-2-((i*37)%60)/5,y=1+Math.abs(Math.sin(t*0.9+i*2.7))*2.2;
-ff.push({p:[x,y,z],col:[1,.9,.5],size:6,a:(G.night-0.3)*(0.5+0.5*Math.sin(t*3+i*4))})}drawPoints(ff)}}
+{const ff=[];for(let i=0;i<26;i++){const x=Math.sin(i*12.9+t*0.35)*9,z=-2-((i*37)%60)/5,y=1+Math.abs(Math.sin(t*0.9+i*2.7))*2.2;
+ff.push({p:[x,y,z],col:[1,.9,.5],size:6.5,a:(0.22+G.night*0.6)*(0.5+0.5*Math.sin(t*3+i*4))})}drawPoints(ff)}}
 function wAmt(name){const cur=G.weather===name?G.wBlend:0,prev=G.wPrev===name?1-G.wBlend:0;return Math.max(cur,prev)}
 function render(){solidReady=false;const t=G.time;
 sunDir=norm([-0.62,lerp(0.30,0.02,G.night),-1]);
@@ -870,7 +887,7 @@ gl.depthMask(true);gl.depthFunc(gl.LESS);
 gl.useProgram(water.p);gl.uniformMatrix4fv(water.u.mvp,false,VP);
 gl.uniform1f(water.u.time,t);gl.uniform3fv(water.u.camPos,camPos);gl.uniform3fv(water.u.sunDir,sunDir);
 gl.uniform1f(water.u.night,G.night);
-gl.uniform3fv(water.u.fogCol,[lerp(.78,.26,G.night),lerp(.40,.18,G.night),lerp(.42,.38,G.night)]);
+gl.uniform3fv(water.u.fogCol,[lerp(.46,.20,G.night),lerp(.24,.14,G.night),lerp(.44,.36,G.night)]);
 {const pa=water.at.pos;gl.bindBuffer(gl.ARRAY_BUFFER,waterGeo.b);
 gl.enableVertexAttribArray(pa);gl.vertexAttribPointer(pa,3,gl.FLOAT,false,0,0);
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,waterGeo.ib);
@@ -886,7 +903,7 @@ if(i<190*rainAmt)rain.push({p:[x-.08,y+.42,z],col:[.72,.86,1],size:4,a:.28*rainA
 drawPoints(rain)}
 const glows=[];
 for(const[x,z]of[[-1.65,2.6],[1.65,-1.2],[-1.65,-5.2],[1.65,-7.6]])
-glows.push({p:[x,2.68,z],col:[1,.70,.30],size:30,a:0.13+G.night*0.16});
+glows.push({p:[x,2.68,z],col:[1,.70,.30],size:42,a:0.16+G.night*0.18});
 glows.push({p:[-11.9,1.6,-22.6],col:[1,.70,.30],size:44,a:0.2+G.night*0.2});
 drawPoints(glows);
 const blobs=[{p:[0.55,0.66,-2.4],col:[.05,.03,.10],size:120,a:.34},
